@@ -17,9 +17,9 @@ const FONT_IMPORT = `@import url('https://fonts.googleapis.com/css2?family=Fraun
 
 const TIERS = {
   free: { name: "Free", price: "£0", limit: 30, period: "lifetime", blurb: "30 reviews, no time limit" },
-  starter: { name: "Starter", price: "£5/mo", limit: 100, period: "month", blurb: "100 reviews a month", link: "https://buy.stripe.com/test_9B6eVc3PA8Pc8vt02ieAg00" },
-  growth: { name: "Growth", price: "£10/mo", limit: 300, period: "month", blurb: "300 reviews a month", link: "https://buy.stripe.com/test_aFabJ0eue1mK9zxcP4eAg01" },
-  pro: { name: "Pro", price: "£20/mo", limit: 1000, period: "month", blurb: "1,000 reviews a month", link: "https://buy.stripe.com/test_8x24gy4TE9TgeTR3eueAg02" },
+  starter: { name: "Starter", price: "£5/mo", limit: 100, period: "month", blurb: "100 reviews a month" },
+  growth: { name: "Growth", price: "£10/mo", limit: 300, period: "month", blurb: "300 reviews a month" },
+  pro: { name: "Pro", price: "£20/mo", limit: 1000, period: "month", blurb: "1,000 reviews a month" },
 };
 
 const monthKey = () => {
@@ -487,11 +487,7 @@ function Dashboard({ slug, onLogout }) {
       <div style={{ flex: 1, padding: "36px 44px", boxSizing: "border-box", maxWidth: 900 }}>
         {count >= limit && (
           <div style={{ background: "#F1E3DC", border: `1px solid ${T.clay}`, borderRadius: 8, padding: "12px 16px", marginBottom: 24, fontSize: 14, color: T.ink }}>
-            You've used {count} of {limit} reviews {tier.period === "lifetime" ? "on the free plan" : "this month"}. New reviews are still being collected, but{" "}
-            <button onClick={() => setTab("settings")} style={{ background: "none", border: "none", textDecoration: "underline", cursor: "pointer", color: T.ink, fontWeight: 600, padding: 0, fontSize: 14 }}>
-              upgrade your plan
-            </button>{" "}
-            to keep growing without limits.
+            You've used {count} of {limit} reviews {tier.period === "lifetime" ? "on the free plan" : "this month"}. New reviews are still being collected, and paid plans with higher limits are coming soon.
           </div>
         )}
 
@@ -566,20 +562,13 @@ function Dashboard({ slug, onLogout }) {
                       Switch
                     </button>
                   ) : (
-                    <a
-                      href={`${t.link}?client_reference_id=${biz.id}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      style={{ ...btnGhost, fontSize: 13, padding: "6px 12px", display: "inline-block", textDecoration: "none" }}
-                    >
-                      Upgrade
-                    </a>
+                    <span style={{ fontSize: 12, color: T.inkSoft, fontWeight: 600 }}>Coming soon</span>
                   )}
                 </div>
               ))}
             </div>
             <p style={{ fontSize: 12, color: T.inkSoft, marginTop: 14 }}>
-              Upgrading takes you to a secure Stripe checkout page. Your plan updates automatically once payment goes through — refresh this page after paying if it doesn't update within a few seconds.
+              Everyone starts on the free plan with 30 reviews. Paid plans with higher limits are coming soon.
             </p>
           </div>
         )}
