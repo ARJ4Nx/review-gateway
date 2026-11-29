@@ -15,11 +15,33 @@ const T = {
 
 const FONT_IMPORT = `@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@400;500;600&display=swap');`;
 
+// Live Stripe payment links. If you ever change a price in Stripe, make a new link and swap it in here.
 const TIERS = {
   free: { name: "Free", price: "£0", limit: 30, period: "lifetime", blurb: "30 reviews, no time limit" },
-  starter: { name: "Starter", price: "£5/mo", limit: 100, period: "month", blurb: "100 reviews a month" },
-  growth: { name: "Growth", price: "£10/mo", limit: 300, period: "month", blurb: "300 reviews a month" },
-  pro: { name: "Pro", price: "£20/mo", limit: 1000, period: "month", blurb: "1,000 reviews a month" },
+  starter: {
+    name: "Starter",
+    price: "£5/mo",
+    limit: 100,
+    period: "month",
+    blurb: "100 reviews a month",
+    link: "https://buy.stripe.com/4gM7sM8Y106Qb6uaJK87K00",
+  },
+  growth: {
+    name: "Growth",
+    price: "£10/mo",
+    limit: 300,
+    period: "month",
+    blurb: "300 reviews a month",
+    link: "https://buy.stripe.com/aFa00k1vz7zi0rQ3hi87K01",
+  },
+  pro: {
+    name: "Pro",
+    price: "£20/mo",
+    limit: 1000,
+    period: "month",
+    blurb: "1,000 reviews a month",
+    link: "https://buy.stripe.com/8x27sMgqt7zi0rQ8BC87K02",
+  },
 };
 
 const monthKey = () => {
@@ -49,8 +71,10 @@ async function fetchBizByUserId(userId) {
   if (error) throw error;
   return data;
 }
-async function updateBiz(id, patch) {
-  const { error } = await supabase.from("businesses").update(patch).eq("id", id);
+// Owners can only change their Google review link from the app.
+// The plan and review counters are locked in the database and only change through payments.
+async function updateGoogleLink(id, link) {
+  const { error } = await supabase.from("businesses").update({ google_review_link: link }).eq("id", id);
   if (error) throw error;
 }
 async function fetchReviews(businessId) {
@@ -321,6 +345,7 @@ function AuthScreen({ mode, setMode, onAuthed }) {
         if (!userId) throw new Error("Something went wrong creating your account. Try logging in instead.");
 
         const slug = await makeUniqueSlug(name);
+        // Only these four fields are allowed at signup. The plan and counters use the database defaults (free, 0, 0).
         const { data: biz, error: insertError } = await supabase
           .from("businesses")
           .insert({
@@ -328,10 +353,6 @@ function AuthScreen({ mode, setMode, onAuthed }) {
             slug,
             name,
             google_review_link: "",
-            tier: "free",
-            reviews_total: 0,
-            reviews_this_month: 0,
-            month_key: monthKey(),
           })
           .select()
           .single();
@@ -400,6 +421,7 @@ function Dashboard({ slug, onLogout }) {
   const [tab, setTab] = useState("overview");
   const [copied, setCopied] = useState(false);
   const [linkDraft, setLinkDraft] = useState("");
+  const [saveError, setSaveError] = useState("");
 
   const refresh = useCallback(async () => {
     const b = await fetchBizBySlug(slug);
@@ -415,6 +437,7 @@ function Dashboard({ slug, onLogout }) {
   if (!biz) return <CenteredShell><p style={{ color: "#fff" }}>Loading…</p></CenteredShell>;
 
   const { count, limit, tier } = limitFor(biz);
+  const onPaidPlan = biz.tier && biz.tier !== "free";
   const good = reviews.filter((r) => r.rating >= 4).length;
   const bad = reviews.length - good;
   const avg = reviews.length ? (reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(1) : "—";
@@ -487,7 +510,16 @@ function Dashboard({ slug, onLogout }) {
       <div style={{ flex: 1, padding: "36px 44px", boxSizing: "border-box", maxWidth: 900 }}>
         {count >= limit && (
           <div style={{ background: "#F1E3DC", border: `1px solid ${T.clay}`, borderRadius: 8, padding: "12px 16px", marginBottom: 24, fontSize: 14, color: T.ink }}>
-            You've used {count} of {limit} reviews {tier.period === "lifetime" ? "on the free plan" : "this month"}. New reviews are still being collected, and paid plans with higher limits are coming soon.
+            You've used {count} of {limit} reviews {tier.period === "lifetime" ? "on the free plan" : "this month"}. New reviews are still being collected
+            {onPaidPlan ? ". To move to a bigger plan, contact support." : ", but "}
+            {!onPaidPlan && (
+              <>
+                <button onClick={() => setTab("settings")} style={{ background: "none", border: "none", textDecoration: "underline", cursor: "pointer", color: T.ink, fontWeight: 600, padding: 0, fontSize: 14 }}>
+                  upgrade your plan
+                </button>{" "}
+                to keep growing without limits.
+              </>
+            )}
           </div>
         )}
 
@@ -529,18 +561,24 @@ function Dashboard({ slug, onLogout }) {
 
             <h2 style={{ fontFamily: "Fraunces, serif", fontSize: 16, color: T.ink, marginBottom: 10 }}>Google review link</h2>
             <p style={{ fontSize: 13, color: T.inkSoft, marginBottom: 10 }}>Happy customers (4–5★) are sent here.</p>
-            <div style={{ display: "flex", gap: 8, marginBottom: 28, maxWidth: 480 }}>
+            <div style={{ display: "flex", gap: 8, marginBottom: saveError ? 8 : 28, maxWidth: 480 }}>
               <input value={linkDraft} onChange={(e) => setLinkDraft(e.target.value)} placeholder="https://g.page/r/..." style={inputStyle} />
               <button
                 onClick={async () => {
-                  await updateBiz(biz.id, { google_review_link: linkDraft });
-                  refresh();
+                  setSaveError("");
+                  try {
+                    await updateGoogleLink(biz.id, linkDraft);
+                    refresh();
+                  } catch (e) {
+                    setSaveError(e.message || "Couldn't save the link. Try again.");
+                  }
                 }}
                 style={btnPrimary}
               >
                 Save
               </button>
             </div>
+            {saveError && <p style={{ color: T.clay, fontSize: 13, marginBottom: 28 }}>{saveError}</p>}
 
             <h2 style={{ fontFamily: "Fraunces, serif", fontSize: 16, color: T.ink, marginBottom: 10 }}>Plan</h2>
             <div style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
@@ -551,24 +589,23 @@ function Dashboard({ slug, onLogout }) {
                   <div style={{ fontSize: 12, color: T.inkSoft, marginBottom: 14 }}>{t.blurb}</div>
                   {biz.tier === id ? (
                     <span style={{ fontSize: 12, color: T.moss, fontWeight: 600 }}>Current plan</span>
-                  ) : id === "free" ? (
-                    <button
-                      onClick={async () => {
-                        await updateBiz(biz.id, { tier: "free" });
-                        refresh();
-                      }}
-                      style={{ ...btnGhost, fontSize: 13, padding: "6px 12px" }}
-                    >
-                      Switch
-                    </button>
+                  ) : id === "free" ? null : onPaidPlan ? (
+                    <span style={{ fontSize: 12, color: T.inkSoft }}>Contact support to change plan</span>
                   ) : (
-                    <span style={{ fontSize: 12, color: T.inkSoft, fontWeight: 600 }}>Coming soon</span>
+                    <a
+                      href={`${t.link}?client_reference_id=${biz.id}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      style={{ ...btnGhost, fontSize: 13, padding: "6px 12px", display: "inline-block", textDecoration: "none" }}
+                    >
+                      Upgrade
+                    </a>
                   )}
                 </div>
               ))}
             </div>
             <p style={{ fontSize: 12, color: T.inkSoft, marginTop: 14 }}>
-              Everyone starts on the free plan with 30 reviews. Paid plans with higher limits are coming soon.
+              Upgrading takes you to a secure Stripe checkout page. Your plan updates automatically once payment goes through. Refresh this page if it doesn't update within a few seconds.
             </p>
           </div>
         )}
