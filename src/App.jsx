@@ -103,6 +103,38 @@ async function makeUniqueSlug(name) {
   return slug;
 }
 
+// Calls one of our server functions in /api as the logged-in user.
+// With a body it sends a POST, without one it sends a GET.
+async function callApi(name, body) {
+  const { data } = await supabase.auth.getSession();
+  const res = await fetch(`/api/${name}`, {
+    method: body ? "POST" : "GET",
+    headers: {
+      Authorization: `Bearer ${data.session?.access_token || ""}`,
+      ...(body ? { "Content-Type": "application/json" } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const reply = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(reply.error || "Something went wrong. Please try again.");
+  return reply;
+}
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand("copy");
+    document.body.removeChild(ta);
+  }
+}
+
 // ---------- shared UI bits ----------
 function Stars({ value, onPick, size = 40 }) {
   return (
@@ -164,6 +196,17 @@ const btnGhost = {
   color: T.ink,
 };
 
+const linkBtn = {
+  background: "none",
+  border: "none",
+  padding: 0,
+  color: T.ink,
+  textDecoration: "underline",
+  cursor: "pointer",
+  fontSize: 13,
+  fontFamily: "Inter, sans-serif",
+};
+
 function CenteredShell({ children }) {
   return (
     <div
@@ -187,7 +230,8 @@ function CenteredShell({ children }) {
 // Put your support email between the quotes below when you have one. Until then the pages say how to get in touch another way.
 const SUPPORT_EMAIL = "";
 const BILLING_PORTAL = "https://billing.stripe.com/p/login/4gM7sM8Y106Qb6uaJK87K00";
-const LEGAL_UPDATED = "29 November 2026";
+const TERMS_UPDATED = "29 November 2026";
+const PRIVACY_UPDATED = "19 December 2026";
 
 function LegalLinks({ dark }) {
   const c = dark ? "#9BA1B0" : T.inkSoft;
@@ -216,7 +260,7 @@ function LegalPage({ page }) {
         {page === "privacy" ? (
           <div>
             <h1 style={{ fontFamily: "Fraunces, serif", fontSize: 28, color: T.ink, margin: "20px 0 4px" }}>Privacy Policy</h1>
-            <p style={{ ...p, color: T.inkSoft }}>Last updated {LEGAL_UPDATED}</p>
+            <p style={{ ...p, color: T.inkSoft }}>Last updated {PRIVACY_UPDATED}</p>
 
             <h2 style={h2}>Who we are</h2>
             <p style={p}>Review Gateway is a service that lets local businesses collect customer feedback. It decides how and why personal data is used, so under UK data protection law it is the "controller" for the data of business account holders. For customer feedback, the business that gave you the link is also responsible for how it uses what you tell it. To contact us, {contact}.</p>
@@ -250,7 +294,7 @@ function LegalPage({ page }) {
             <p style={p}>Some of these providers may process data outside the UK. Where they do, they use approved safeguards for international transfers.</p>
 
             <h2 style={h2}>How long we keep it</h2>
-            <p style={p}>We keep account data while your account is open. Feedback is kept until the business deletes it or the account is closed. You can ask us to delete your data at any time. We keep payment records for as long as the law requires.</p>
+            <p style={p}>We keep account data while your account is open. If we set up an account for a business in advance, using its public contact details, and the business declines, the account and its details are deleted. Feedback is kept until the business deletes it or the account is closed. You can ask us to delete your data at any time. We keep payment records for as long as the law requires.</p>
 
             <h2 style={h2}>Your rights</h2>
             <p style={p}>You can ask to see, correct or delete your personal data, to restrict or object to how we use it, or to receive a copy. To do this, {contact}. If you are not happy with how we handle your data you can complain to the Information Commissioner's Office at ico.org.uk.</p>
@@ -258,7 +302,7 @@ function LegalPage({ page }) {
         ) : (
           <div>
             <h1 style={{ fontFamily: "Fraunces, serif", fontSize: 28, color: T.ink, margin: "20px 0 4px" }}>Terms of Service</h1>
-            <p style={{ ...p, color: T.inkSoft }}>Last updated {LEGAL_UPDATED}</p>
+            <p style={{ ...p, color: T.inkSoft }}>Last updated {TERMS_UPDATED}</p>
 
             <h2 style={h2}>The service</h2>
             <p style={p}>Review Gateway lets a business share a link or NFC card with customers, collect a star rating, send happy customers on to the business's Google review page, and receive private feedback from customers who had a poor experience. By creating an account you agree to these terms.</p>
@@ -437,7 +481,7 @@ function CustomerFlow({ slug, onExitDemo }) {
 }
 
 // ---------- auth ----------
-function AuthScreen({ mode, setMode, onAuthed }) {
+function AuthScreen({ mode, setMode, onAuthed, openAccount }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -481,9 +525,8 @@ function AuthScreen({ mode, setMode, onAuthed }) {
       } else {
         const { data, error: signInError } = await supabase.auth.signInWithPassword({ email, password });
         if (signInError) throw signInError;
-        const biz = await fetchBizByUserId(data.user.id);
-        if (!biz) throw new Error("No business found for this account.");
-        onAuthed(biz.slug);
+        const opened = await openAccount(data.user);
+        if (!opened) throw new Error("No business found for this account.");
       }
     } catch (e) {
       setError(e.message || "Something went wrong.");
@@ -541,6 +584,278 @@ function AuthScreen({ mode, setMode, onAuthed }) {
   );
 }
 
+// ---------- first login on a pre-made account ----------
+// The owner cannot reach the dashboard until this is done. The server checks everything again.
+function ClaimScreen({ user, onClaimed, onLogout, onNeedLogin }) {
+  const [email, setEmail] = useState(user.email || "");
+  const [password, setPassword] = useState("");
+  const [again, setAgain] = useState("");
+  const [show, setShow] = useState(false);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setError("");
+    if (!email.trim() || !password || !again) return setError("Fill in all fields.");
+    if (password.length < 10) return setError("Your password needs at least 10 characters.");
+    if (password !== again) return setError("The two passwords don't match.");
+    setBusy(true);
+    try {
+      const saved = await callApi("claim-account", { email, password });
+      // The old login has ended, so log straight back in with the new details
+      const { data, error: signInError } = await supabase.auth.signInWithPassword({ email: saved.email, password });
+      if (signInError) {
+        onNeedLogin();
+        return;
+      }
+      await onClaimed(data.user);
+    } catch (err) {
+      setError(err.message || "Something went wrong. Please try again.");
+      setBusy(false);
+    }
+  };
+
+  const type = show ? "text" : "password";
+  return (
+    <CenteredShell>
+      <form onSubmit={submit} style={{ background: T.paper, borderRadius: 12, padding: 36, width: 380, maxWidth: "90vw", boxSizing: "border-box" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+          <Store size={20} color={T.ink} />
+          <span style={{ fontFamily: "Fraunces, serif", fontSize: 20, color: T.ink }}>Welcome! Make it yours</span>
+        </div>
+        <p style={{ fontSize: 14, color: T.inkSoft, margin: "0 0 20px", lineHeight: 1.5 }}>
+          Choose your own password and check your email. You'll use these to log in from now on.
+        </p>
+
+        <Field label="Your email">
+          <input type="email" autoComplete="username" style={inputStyle} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@business.com" />
+        </Field>
+        <Field label="New password (at least 10 characters)">
+          <input type={type} autoComplete="new-password" style={inputStyle} value={password} onChange={(e) => setPassword(e.target.value)} />
+        </Field>
+        <Field label="Type the new password again">
+          <input type={type} autoComplete="new-password" style={inputStyle} value={again} onChange={(e) => setAgain(e.target.value)} />
+        </Field>
+        <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: T.inkSoft, marginBottom: 16, cursor: "pointer" }}>
+          <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /> Show password
+        </label>
+
+        {error && <p role="alert" style={{ color: T.clay, fontSize: 13, marginBottom: 12 }}>{error}</p>}
+
+        <button type="submit" disabled={busy} style={{ ...btnPrimary, width: "100%" }}>
+          {busy ? "Saving…" : "Save and open my dashboard"}
+        </button>
+        <p style={{ fontSize: 12, color: T.inkSoft, marginTop: 12, textAlign: "center" }}>
+          By continuing you agree to our <a href="?page=terms" style={{ color: T.ink }}>Terms</a> and{" "}
+          <a href="?page=privacy" style={{ color: T.ink }}>Privacy Policy</a>.
+        </p>
+        <p style={{ margin: "12px 0 0", textAlign: "center" }}>
+          <button type="button" onClick={onLogout} style={linkBtn}>Log out</button>
+        </p>
+      </form>
+    </CenteredShell>
+  );
+}
+
+// ---------- admin page ----------
+const ADMIN_STATUS = {
+  waiting: { label: "Waiting", color: T.gold, note: "Still on the temporary password" },
+  claimed: { label: "Claimed", color: T.moss, note: "The owner has taken it over" },
+  self: { label: "Signed up", color: T.inkSoft, note: "Made their own account on the site" },
+};
+
+const shortDate = (iso) =>
+  iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "Never";
+
+function CopyRow({ label, value }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div style={{ marginBottom: 14 }}>
+      <div style={{ fontSize: 13, color: T.inkSoft, marginBottom: 6 }}>{label}</div>
+      <div style={{ display: "flex", gap: 8 }}>
+        <input readOnly aria-label={label} value={value} style={{ ...inputStyle, minWidth: 0 }} />
+        <button
+          type="button"
+          aria-label={`Copy ${label.toLowerCase()}`}
+          onClick={async () => {
+            await copyText(value);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1500);
+          }}
+          style={{ ...btnGhost, display: "flex", alignItems: "center", gap: 6, whiteSpace: "nowrap" }}
+        >
+          {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? "Copied" : "Copy"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function AdminRow({ biz, onDeleted }) {
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const status = ADMIN_STATUS[biz.status];
+  const tier = TIERS[biz.tier] || TIERS.free;
+
+  const remove = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      await callApi("admin-delete-business", { businessId: biz.id });
+      onDeleted(biz);
+    } catch (e) {
+      setError(e.message || "Couldn't delete it. Try again.");
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div style={{ background: "#fff", border: `1px solid ${T.paperLine}`, borderRadius: 8, padding: 16, marginBottom: 10 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
+        <div style={{ minWidth: 0, flex: "1 1 240px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 4 }}>
+            <span style={{ fontFamily: "Fraunces, serif", fontSize: 17, color: T.ink, overflowWrap: "anywhere" }}>{biz.name}</span>
+            <span title={status.note} style={{ fontSize: 12, fontWeight: 600, color: T.ink, border: `1px solid ${status.color}`, borderRadius: 999, padding: "2px 10px" }}>
+              {status.label}
+            </span>
+          </div>
+          <div style={{ fontSize: 13, color: T.inkSoft, overflowWrap: "anywhere", lineHeight: 1.6 }}>
+            {biz.email || "No login"}
+            <br />
+            <a href={biz.link} target="_blank" rel="noreferrer" style={{ color: T.ink }}>Customer link</a>
+            {` · ${tier.name} plan · ${biz.reviewCount} review${biz.reviewCount === 1 ? "" : "s"}`}
+            <br />
+            {`Made ${shortDate(biz.createdAt)} · Last login: ${shortDate(biz.lastSignIn)}`}
+          </div>
+        </div>
+        {!confirming && (
+          <button type="button" aria-label={`Delete ${biz.name}`} onClick={() => setConfirming(true)} style={{ ...btnGhost, color: T.clay }}>Delete</button>
+        )}
+      </div>
+
+      {confirming && (
+        <div style={{ background: "#F1E3DC", border: `1px solid ${T.clay}`, borderRadius: 8, padding: 14, marginTop: 12 }}>
+          <p style={{ fontSize: 14, color: T.ink, margin: "0 0 12px", lineHeight: 1.5 }}>
+            Delete <b>{biz.name}</b>? This removes the login, the business and all its reviews. You can't undo it.
+            {biz.tier !== "free" && <b> They are on a paid plan. Cancel their subscription in Stripe first, or they will keep being charged.</b>}
+          </p>
+          {error && <p role="alert" style={{ color: T.clay, fontSize: 13, margin: "0 0 12px" }}>{error}</p>}
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button type="button" disabled={busy} onClick={remove} style={{ ...btnPrimary, background: T.clay, padding: "10px 18px", fontSize: 14 }}>
+              {busy ? "Deleting…" : "Yes, delete it"}
+            </button>
+            <button type="button" disabled={busy} onClick={() => setConfirming(false)} style={btnGhost}>Keep it</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AdminPage({ onLogout }) {
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [googleLink, setGoogleLink] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [made, setMade] = useState(null);
+  const [list, setList] = useState(null);
+  const [listError, setListError] = useState("");
+
+  const loadList = useCallback(async () => {
+    setListError("");
+    try {
+      setList((await callApi("admin-list-businesses")).businesses);
+    } catch (e) {
+      setListError(e.message || "Couldn't load the accounts.");
+    }
+  }, []);
+
+  useEffect(() => {
+    loadList();
+  }, [loadList]);
+
+  const create = async (e) => {
+    e.preventDefault();
+    setError("");
+    if (!name.trim() || !email.trim()) return setError("Add the business name and their email.");
+    setBusy(true);
+    try {
+      setMade(await callApi("admin-create-business", { name, email, googleLink }));
+      setName("");
+      setEmail("");
+      setGoogleLink("");
+      loadList();
+    } catch (err) {
+      setError(err.message || "Couldn't create the account. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const card = { background: "#fff", border: `1px solid ${T.paperLine}`, borderRadius: 12, padding: 24, marginBottom: 24 };
+  const h2 = { fontFamily: "Fraunces, serif", fontSize: 18, color: T.ink, margin: "0 0 16px" };
+
+  return (
+    <div style={{ minHeight: "100vh", background: T.paper, fontFamily: "Inter, sans-serif", padding: "32px 20px", boxSizing: "border-box" }}>
+      <div style={{ maxWidth: 680, margin: "0 auto" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 24 }}>
+          <h1 style={{ fontFamily: "Fraunces, serif", fontSize: 26, color: T.ink, margin: 0 }}>Shop accounts</h1>
+          <button type="button" onClick={onLogout} style={{ ...btnGhost, display: "flex", alignItems: "center", gap: 8 }}><LogOut size={16} /> Log out</button>
+        </div>
+
+        <form onSubmit={create} style={card}>
+          <h2 style={h2}>Make a new account</h2>
+          <Field label="Business name">
+            <input style={inputStyle} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="The Corner Cafe" />
+          </Field>
+          <Field label="Their business email">
+            <input type="email" autoComplete="off" style={inputStyle} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="hello@thecornercafe.co.uk" />
+          </Field>
+          <Field label="Google review link (you can add this later)">
+            <input style={inputStyle} value={googleLink} onChange={(e) => setGoogleLink(e.target.value)} placeholder="https://g.page/r/..." />
+          </Field>
+          {error && <p role="alert" style={{ color: T.clay, fontSize: 13, marginBottom: 12 }}>{error}</p>}
+          <button type="submit" disabled={busy} style={{ ...btnPrimary, width: "100%" }}>{busy ? "Creating…" : "Create account"}</button>
+        </form>
+
+        {made && (
+          <div style={{ ...card, borderColor: T.moss }}>
+            <h2 style={h2}>{made.name} is ready</h2>
+            <CopyRow label="Login email" value={made.email} />
+            <CopyRow label="Temporary password" value={made.password} />
+            <CopyRow label="Customer link (for the NFC card)" value={made.link} />
+            <p style={{ fontSize: 13, color: T.inkSoft, margin: 0, lineHeight: 1.5 }}>
+              They need to log in and choose a new password within 24 hours, or the account is deleted.
+            </p>
+          </div>
+        )}
+
+        <h2 style={h2}>All accounts{list ? ` (${list.length})` : ""}</h2>
+        {listError && (
+          <p role="alert" style={{ color: T.clay, fontSize: 14 }}>
+            {listError} <button type="button" onClick={loadList} style={linkBtn}>Try again</button>
+          </p>
+        )}
+        {!list && !listError && <p style={{ fontSize: 14, color: T.inkSoft }}>Loading…</p>}
+        {list && !list.length && <p style={{ fontSize: 14, color: T.inkSoft }}>No accounts yet. Make your first one above.</p>}
+        {list?.map((b) => (
+          <AdminRow
+            key={b.id}
+            biz={b}
+            onDeleted={(gone) => {
+              setList((all) => all.filter((x) => x.id !== gone.id));
+              setMade((m) => (m?.slug === gone.slug ? null : m));
+            }}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 // ---------- dashboard ----------
 function Dashboard({ slug, onLogout }) {
   const [biz, setBiz] = useState(null);
@@ -572,18 +887,7 @@ function Dashboard({ slug, onLogout }) {
   const shareUrl = `${baseUrl}?biz=${biz.slug}`;
 
   const copyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-    } catch {
-      const ta = document.createElement("textarea");
-      ta.value = shareUrl;
-      ta.style.position = "fixed";
-      ta.style.opacity = "0";
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand("copy");
-      document.body.removeChild(ta);
-    }
+    await copyText(shareUrl);
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   };
@@ -807,8 +1111,35 @@ function Landing({ goSignup, goLogin, goDemo }) {
 
 // ---------- app root ----------
 export default function App() {
-  const [screen, setScreen] = useState("checking"); // checking | landing | signup | login | dashboard | customer
+  const [screen, setScreen] = useState("checking"); // checking | landing | signup | login | claim | admin | dashboard | customer | legal
   const [slug, setSlug] = useState(null);
+  const [claimUser, setClaimUser] = useState(null);
+
+  // Sends a logged-in person to the right screen. Returns false if they have no business.
+  // These flags live in app_metadata, which only the server can change.
+  const openAccount = useCallback(async (user) => {
+    if (user.app_metadata?.must_change_password === true) {
+      setClaimUser(user);
+      setScreen("claim");
+      return true;
+    }
+    if (user.app_metadata?.is_admin === true) {
+      setScreen("admin");
+      return true;
+    }
+    const biz = await fetchBizByUserId(user.id);
+    if (!biz) return false;
+    setSlug(biz.slug);
+    setScreen("dashboard");
+    return true;
+  }, []);
+
+  const logOut = async () => {
+    await supabase.auth.signOut();
+    setClaimUser(null);
+    setSlug(null);
+    setScreen("landing");
+  };
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -824,18 +1155,14 @@ export default function App() {
       return;
     }
     supabase.auth.getSession().then(async ({ data }) => {
-      const user = data.session?.user;
-      if (user) {
-        const biz = await fetchBizByUserId(user.id);
-        if (biz) {
-          setSlug(biz.slug);
-          setScreen("dashboard");
-          return;
-        }
+      if (data.session) {
+        // Ask Supabase for the latest details, because the copy saved in the browser can be old
+        const { data: fresh } = await supabase.auth.getUser();
+        if (await openAccount(fresh?.user || data.session.user)) return;
       }
-      setScreen("landing");
+      setScreen(pageParam === "admin" ? "login" : "landing");
     });
-  }, []);
+  }, [openAccount]);
 
   if (screen === "checking") {
     return <CenteredShell><p style={{ color: "#fff" }}>Loading…</p></CenteredShell>;
@@ -859,8 +1186,18 @@ export default function App() {
           mode={screen}
           setMode={(m) => setScreen(m)}
           onAuthed={(s) => { setSlug(s); setScreen("dashboard"); }}
+          openAccount={openAccount}
         />
       )}
+      {screen === "claim" && claimUser && (
+        <ClaimScreen
+          user={claimUser}
+          onClaimed={openAccount}
+          onLogout={logOut}
+          onNeedLogin={() => { setClaimUser(null); setScreen("login"); }}
+        />
+      )}
+      {screen === "admin" && <AdminPage onLogout={logOut} />}
       {screen === "dashboard" && slug && (
         <Dashboard slug={slug} onLogout={() => { setSlug(null); setScreen("landing"); }} />
       )}
