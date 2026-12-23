@@ -14,7 +14,7 @@ const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
 const QUESTIONS = [
   ["Do my customers need an app?", "No. The page opens in their normal browser. They don't make an account, and giving their name is optional."],
-  ["Can someone set it up for me?", "Yes. We visit shops in Rochester, Strood, Chatham and Gillingham. Book a free trial at the bottom of this page, and we'll bring a stand and set it up with you. If you're somewhere else, you can still ask."],
+  ["Who sets it up?", "We do. Book a free trial, and we'll bring your stand and set it up with you in about 5 minutes. We visit shops in Rochester, Strood, Chatham and Gillingham. If you're somewhere else, you can still ask."],
   ["Which phones can tap the stand?", "iPhone XS, XR and newer, and most Android phones with NFC switched on. For anyone else, you get a link to the same page that you can text or email."],
   ["What happens when someone gives a low rating?", "At 3 stars or below we ask what went wrong, and the answer goes to your dashboard. They can still post a review anywhere they like."],
   ["What happens at 4 or 5 stars?", "The rating is saved and they see a button to your Google review page. They choose whether to press it."],
@@ -30,7 +30,7 @@ const hasWebGL = () => {
   } catch { return false; }
 };
 
-function Pricing({ goSignup, onChange }) {
+function Pricing({ goTrial, onChange }) {
   const [pos, setPos] = useState(38);
   // The slider moves slowly at small numbers and faster at big ones
   const count = Math.max(10, Math.round((1000 * (pos / 100) ** 1.8) / 10) * 10);
@@ -50,7 +50,7 @@ function Pricing({ goSignup, onChange }) {
           <p className="price__plan">{plan.name}</p>
           <p className="price__sum" key={id}>£{plan.amount}<span>a month</span></p>
           <p className="price__note">Up to {plan.limit.toLocaleString("en-GB")} reviews a month.</p>
-          <button type="button" className="btn btn--wide" onClick={goSignup}>Start with 30 free</button>
+          <button type="button" className="btn btn--wide" onClick={goTrial}>Start with 30 free</button>
         </div>
         <ul className="price__all">
           {Object.entries(TIERS).map(([k, t]) => (
@@ -62,7 +62,7 @@ function Pricing({ goSignup, onChange }) {
   );
 }
 
-export default function Landing({ goSignup, goLogin, goTrial }) {
+export default function Landing({ goLogin, goTrial }) {
   const [shop, setShop] = useState(shopFromLink);
   const [stand, setStand] = useState("white");
   const [view, setView] = useState("lock");
@@ -250,7 +250,7 @@ export default function Landing({ goSignup, goLogin, goTrial }) {
           <a href="#questions">Questions</a>
         </nav>
         <button type="button" className="nav__in" onClick={goLogin}>Log in</button>
-        <button type="button" className="btn btn--small" onClick={goSignup}>Start free</button>
+        <button type="button" className="btn btn--small" onClick={goTrial}>Start free</button>
       </header>
 
       <main>
@@ -260,7 +260,7 @@ export default function Landing({ goSignup, goLogin, goTrial }) {
             <h1>Catch problems before they go public</h1>
             <p>Customers tap the stand on your counter and rate their visit. If something went wrong, they can tell you privately.</p>
             <div className="hero__go">
-              <button type="button" className="btn" onClick={goSignup}>Start free</button>
+              <button type="button" className="btn" onClick={goTrial}>Start free</button>
               <button type="button" className="btn glass btn--glass" onClick={go(tap)}>See how it works</button>
             </div>
           </div>
@@ -313,7 +313,7 @@ export default function Landing({ goSignup, goLogin, goTrial }) {
         </section>
         <div className="drain" aria-hidden="true" />
 
-        <div ref={price}><Pricing goSignup={goSignup} onChange={priceChange} /></div>
+        <div ref={price}><Pricing goTrial={goTrial} onChange={priceChange} /></div>
 
         <section className="faq" id="questions">
           <h2>Questions</h2>

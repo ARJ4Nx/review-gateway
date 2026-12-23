@@ -11,7 +11,7 @@ import {
 } from "./_lib/server.js";
 import { showLogin } from "../src/lib/login.js";
 
-// Same rules as slugify in src/App.jsx
+// Same rules as slugify in src/lib/data.js
 const slugify = (s) =>
   s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 

@@ -66,29 +66,6 @@ export function noticeShop(slug) {
   fetch("/api/notice", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug }), keepalive: true }).catch(() => {});
 }
 
-async function makeUniqueSlug(name) {
-  const base = slugify(name) || "business";
-  let slug = base;
-  let n = 1;
-  while (await fetchBizBySlug(slug)) {
-    n += 1;
-    slug = `${base}-${n}`;
-  }
-  return slug;
-}
-
-export async function createBusiness(userId, name) {
-  const slug = await makeUniqueSlug(name);
-  // Only these four fields are allowed at signup. The plan and counters use the database defaults (free, 0, 0).
-  const { data, error } = await supabase
-    .from("businesses")
-    .insert({ user_id: userId, slug, name, google_review_link: "" })
-    .select()
-    .single();
-  if (error) throw error;
-  return data;
-}
-
 // Calls one of our server functions in /api as the logged-in user.
 // With a body it sends a POST, without one it sends a GET.
 export async function callApi(name, body) {

@@ -16,8 +16,8 @@ const Dashboard = lazy(() => import("./screens/Dashboard.jsx"));
 
 upgradeOldLink();
 
-const NEEDS_ACCOUNT = ["login", "signup", "setup", "admin", "dashboard"];
-const TITLES = { home: "Review Gateway", login: "Log in", signup: "Create your account", setup: "Set up your account", admin: "Shop accounts", dashboard: "Dashboard", trial: "Book a free trial", terms: "Terms of Service", privacy: "Privacy Policy", missing: "Page not found" };
+const NEEDS_ACCOUNT = ["login", "setup", "admin", "dashboard"];
+const TITLES = { home: "Review Gateway", login: "Log in", setup: "Set up your account", admin: "Shop accounts", dashboard: "Dashboard", trial: "Book a free trial", terms: "Terms of Service", privacy: "Privacy Policy", missing: "Page not found" };
 
 export default function App() {
   const [route, setRoute] = useState(readRoute);
@@ -93,12 +93,10 @@ export default function App() {
 
   return (
     <Suspense fallback={<Loading />}>
-      {page === "home" && <Landing goSignup={() => go("/signup")} goLogin={() => go("/login")} goTrial={() => go("/trial")} />}
+      {page === "home" && <Landing goLogin={() => go("/login")} goTrial={() => go("/trial")} />}
       {page === "trial" && <Trial />}
       {(page === "terms" || page === "privacy") && <Legal page={page} />}
-      {(page === "signup" || page === "login") && (
-        <Auth mode={page} setMode={(m) => go(`/${m}`, true)} onAuthed={(slug) => setAccount({ kind: "shop", slug })} openAccount={openAccount} />
-      )}
+      {page === "login" && <Auth openAccount={openAccount} />}
       {page === "setup" && <Claim user={account.user} onClaimed={openAccount} onLogout={logOut} onNeedLogin={() => setAccount(null)} />}
       {page === "admin" && <Admin onLogout={logOut} />}
       {page === "dashboard" && (
