@@ -6,6 +6,7 @@ import { allSlots, readPostcode, sayWhen } from "./_lib/slots.js";
 const HOUR = 3600000;
 const PER_HOUR = 8; // stops someone filling up the diary with junk
 const PER_CONTACT = 2;
+const OPEN = ["booked", "requested"];
 const isId = (id) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id || "");
 
 async function freeDays() {
@@ -61,12 +62,12 @@ const post = handle("POST", async (req) => {
   if (body.action === "cancel") {
     const b = await findBooking(body.id);
     if (Date.parse(b.slot_at) < Date.now()) throw new HttpError(400, "That visit has already passed.");
-    if (b.status === "booked") {
-      const { data, error } = await supabase.from("trial_bookings").update({ status: "cancelled" }).eq("id", b.id).eq("status", "booked").select();
+    if (OPEN.includes(b.status)) {
+      const { data, error } = await supabase.from("trial_bookings").update({ status: "cancelled" }).eq("id", b.id).in("status", OPEN).select();
       if (error) throw error;
-      if (data.length) await emailBooking(b, true);
+      if (data.length) await emailBooking(b, "cancelled");
     }
-    return { booking: shown({ ...b, status: "cancelled" }) };
+    return { booking: shown({ ...b, status: OPEN.includes(b.status) ? "cancelled" : b.status }) };
   }
 
   if (body.website) throw new HttpError(400, "Something went wrong. Please try again."); // a hidden box only junk robots fill in
@@ -78,7 +79,7 @@ const post = handle("POST", async (req) => {
   };
   const area = readPostcode(body.postcode);
   if (!area) throw new HttpError(400, "That postcode doesn't look right.");
-  if (!area.covered) throw new HttpError(400, "Sorry, we don't visit that area yet.");
+  row.status = area.covered ? "booked" : "requested"; // a request does not hold the time until it is accepted
   row.postcode = area.postcode;
 
   const slot = allSlots().find((s) => s.at === body.at);
@@ -90,7 +91,7 @@ const post = handle("POST", async (req) => {
   if (await count(table().gte("created_at", new Date(Date.now() - HOUR).toISOString())) >= PER_HOUR) {
     throw new HttpError(429, "We're getting a lot of bookings right now. Please try again in an hour.");
   }
-  if (await count(table().eq("contact", row.contact).eq("status", "booked").gte("slot_at", new Date().toISOString())) >= PER_CONTACT) {
+  if (await count(table().eq("contact", row.contact).in("status", OPEN).gte("slot_at", new Date().toISOString())) >= PER_CONTACT) {
     throw new HttpError(409, "You already have a visit booked.");
   }
 

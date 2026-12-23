@@ -6,6 +6,8 @@ import { Panel } from "./Shell.jsx";
 
 const STEPS = ["shop", "where", "when", "name", "contact"];
 const FEW = 6; // days shown before "More days"
+const HOME_AREA = /^ME[12457]\d[A-Z]{2}$/; // anywhere else sends a request. Same areas as api/_lib/slots.js
+const plain = (postcode) => postcode.toUpperCase().replace(/[^A-Z0-9]/g, "");
 const UK = { timeZone: "Europe/London" };
 const weekday = (iso) => new Date(iso).toLocaleDateString("en-GB", { ...UK, weekday: "short" });
 const dayMonth = (iso) => new Date(iso).toLocaleDateString("en-GB", { ...UK, day: "numeric", month: "short" });
@@ -40,16 +42,18 @@ function Booked({ booking, onChange }) {
     }
   };
 
-  if (booking.status === "cancelled") {
+  const asked = booking.status === "requested";
+  if (booking.status === "cancelled" || booking.status === "declined") {
+    const no = booking.status === "declined";
     return (
-      <Panel title="Your visit is cancelled">
-        <p className="form__lead">Changed your mind? You can book another time whenever you like.</p>
+      <Panel title={no ? "Sorry, we can't make this one" : "Your visit is cancelled"}>
+        <p className="form__lead">{no ? "We couldn't get to you at that time. You can ask for another." : "Changed your mind? You can book another time whenever you like."}</p>
         <a className="btn btn--wide trial__gap" href="/trial">Book another time</a>
       </Panel>
     );
   }
   return (
-    <Panel title={booking.past ? "This visit has passed" : "You're booked"}>
+    <Panel title={booking.past ? "This visit has passed" : asked ? "Request sent" : "You're booked"}>
       {!booking.past && <span className="trial__tick"><Check size={26} strokeWidth={2.6} /></span>}
       <dl className="trial__facts">
         <div><dt>Day</dt><dd>{fullDay(booking.at)}</dd></div>
@@ -59,17 +63,17 @@ function Booked({ booking, onChange }) {
       </dl>
       {!booking.past && (
         <>
-          <p className="form__lead">We'll bring your stand and set it up with you. It takes about 5 minutes.</p>
-          <a className="btn btn--wide trial__gap" href={`/api/trial?calendar=${booking.id}`}><CalendarPlus size={18} /> Add to my calendar</a>
+          <p className="form__lead">{asked ? "You're outside our usual area, so this isn't booked yet. We'll contact you to say if we can make it." : "We'll bring your stand and set it up with you. It takes about 5 minutes."}</p>
+          {!asked && <a className="btn btn--wide trial__gap" href={`/api/trial?calendar=${booking.id}`}><CalendarPlus size={18} /> Add to my calendar</a>}
           {error && <p className="error" role="alert">{error}</p>}
           {asking ? (
             <div className="trial__sure">
-              <p>Cancel this visit?</p>
+              <p>Cancel this {asked ? "request" : "visit"}?</p>
               <button type="button" className="btn btn--danger btn--small" disabled={busy} onClick={cancel}>{busy ? "Cancelling" : "Yes, cancel"}</button>
               <button type="button" className="btn btn--soft btn--small" disabled={busy} onClick={() => setAsking(false)}>Keep it</button>
             </div>
           ) : (
-            <p className="form__swap"><button type="button" className="link" onClick={() => setAsking(true)}>Can't make it? Cancel</button></p>
+            <p className="form__swap"><button type="button" className="link" onClick={() => setAsking(true)}>{asked ? "Cancel my request" : "Can't make it? Cancel"}</button></p>
           )}
           <p className="form__small">Save this page to see or cancel your booking later.</p>
         </>
@@ -121,9 +125,7 @@ export default function Trial() {
     if (need && !form[at].trim()) return setError(need);
     if (at === "where") {
       if (!form.address.trim()) return setError("Add your shop's address.");
-      const code = form.postcode.toUpperCase().replace(/[^A-Z0-9]/g, "");
-      if (!/^[A-Z]{1,2}\d[A-Z\d]?\d[A-Z]{2}$/.test(code)) return setError("That postcode doesn't look right.");
-      if (!/^ME[12457]\d[A-Z]{2}$/.test(code)) return setError("Sorry, we only visit Rochester, Strood, Chatham and Gillingham right now. You can still start free online.");
+      if (!/^[A-Z]{1,2}\d[A-Z\d]?\d[A-Z]{2}$/.test(plain(form.postcode))) return setError("That postcode doesn't look right.");
     }
     if (at === "when" && !form.at) return setError("Pick a day and time.");
     if (step < STEPS.length - 1) return go(step + 1);
@@ -156,6 +158,7 @@ export default function Trial() {
     );
   }
 
+  const outside = !HOME_AREA.test(plain(form.postcode));
   const times = days?.find((d) => d.date === day)?.times || [];
   const title = { shop: "Try it free in your shop", where: "Where's your shop?", when: "When suits you?", name: "What's your name?", contact: "How can we reach you?" }[at];
 
@@ -177,7 +180,7 @@ export default function Trial() {
         )}
         {at === "where" && (
           <>
-            <p className="trial__note">We visit Rochester, Strood, Chatham and Gillingham.</p>
+            <p className="trial__note">We visit Rochester, Strood, Chatham and Gillingham. Somewhere else? You can still ask.</p>
             <label className="field"><span>Address</span>
               <input ref={box} className="input" name="street-address" autoComplete="address-line1" maxLength={200} enterKeyHint="next" placeholder="12 High Street" value={form.address} onChange={set("address")} />
             </label>
@@ -188,6 +191,7 @@ export default function Trial() {
         )}
         {at === "when" && (
           <>
+            {outside && <p className="trial__note">You're outside our usual area. Pick a time you'd like, and we'll tell you if we can make it.</p>}
             {!days && !error && <p className="trial__note"><span className="spin" /> Finding free times</p>}
             {!days && error && <button type="button" className="btn btn--soft" onClick={loadDays}>Try again</button>}
             {days && !days.length && <p className="trial__note">No free times right now. Please check back in a few days.</p>}
@@ -216,12 +220,12 @@ export default function Trial() {
             <label className="field"><span>Phone number or email</span>
               <input ref={box} className="input" name="contact" autoComplete="tel" autoCapitalize="none" spellCheck={false} maxLength={254} enterKeyHint="done" value={form.contact} onChange={set("contact")} />
             </label>
-            <p className="trial__note">Your visit: <b>{fullDay(form.at)}, {timeName(form.at)}</b></p>
+            <p className="trial__note">{outside ? "You'd like" : "Your visit"}: <b>{fullDay(form.at)}, {timeName(form.at)}</b></p>
           </>
         )}
         <label className="trial__trap" aria-hidden="true">Website<input tabIndex={-1} autoComplete="off" name="website" value={form.website} onChange={set("website")} /></label>
         {error && <p className="error" role="alert">{error}</p>}
-        <button type="submit" className="btn btn--wide" disabled={busy || (at === "when" && !days?.length)}>{busy ? <><span className="spin" /> Booking</> : at === "contact" ? "Book my visit" : "Next"}</button>
+        <button type="submit" className="btn btn--wide" disabled={busy || (at === "when" && !days?.length)}>{busy ? <><span className="spin" /> {outside ? "Sending" : "Booking"}</> : at === "contact" ? (outside ? "Send my request" : "Book my visit") : "Next"}</button>
         {step > 0 && <button type="button" className="link trial__back" onClick={() => go(step - 1)}>Back</button>}
         {at === "contact" && <p className="form__small">We only use your details to arrange this visit. See our <a href="/privacy">Privacy Policy</a>.</p>}
       </form>

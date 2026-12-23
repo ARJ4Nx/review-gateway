@@ -61,3 +61,5 @@
 .admin__drop { min-height: 44px; margin-top: 6px; font-size: 14px; color: var(--ink-2); }
 .admin__old summary { margin: 12px 4px; min-height: 32px; cursor: pointer; color: var(--ink-2); }
 .admin__row dd { overflow-wrap: anywhere; }
+.admin__ask { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.admin__ask p { width: 100%; font-size: 14px; color: var(--ink-2); }

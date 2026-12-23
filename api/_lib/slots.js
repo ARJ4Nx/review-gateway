@@ -61,7 +61,8 @@ export function allSlots(now = Date.now()) {
   return out;
 }
 
-// The areas we visit: Rochester, Strood, Chatham, Walderslade and Gillingham
+// The areas we always visit. Anywhere else can send a request, which the owner accepts or declines.
+// Keep this the same as HOME_AREA in src/screens/Trial.jsx: Rochester, Strood, Chatham, Walderslade and Gillingham
 const AREAS = ["ME1", "ME2", "ME4", "ME5", "ME7"];
 export function readPostcode(value) {
   const raw = String(value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");

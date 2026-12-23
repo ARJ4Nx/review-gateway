@@ -1,5 +1,11 @@
 import { HttpError, handle, readBody, requireAdmin, supabase } from "./_lib/server.js";
 
+const STEPS = {
+  accept: { from: "requested", to: "booked" },
+  decline: { from: "requested", to: "declined" },
+  cancel: { from: "booked", to: "cancelled" },
+};
+
 const get = handle("GET", async (req) => {
   await requireAdmin(req);
   const { data, error } = await supabase
@@ -17,10 +23,16 @@ const get = handle("GET", async (req) => {
 
 const post = handle("POST", async (req) => {
   await requireAdmin(req);
-  const { id } = readBody(req);
-  const { data, error } = await supabase.from("trial_bookings").update({ status: "cancelled" }).eq("id", String(id)).select("id");
-  if (error || !data.length) throw new HttpError(404, "Couldn't find that booking.");
-  return { ok: true };
+  const { id, action } = readBody(req);
+  const step = Object.hasOwn(STEPS, action) ? STEPS[action] : null;
+  if (!step) throw new HttpError(400, "Bad request.");
+  const { data, error } = await supabase
+    .from("trial_bookings").update({ status: step.to })
+    .eq("id", String(id)).eq("status", step.from)
+    .select("status");
+  if (error?.code === "23505") throw new HttpError(409, "You already have a visit at that time. Call them to agree another.");
+  if (error || !data.length) throw new HttpError(404, "That booking has changed. Refresh the page.");
+  return { status: data[0].status };
 });
 
 export default (req, res) => (req.method === "POST" ? post : get)(req, res);

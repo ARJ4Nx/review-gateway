@@ -23,7 +23,7 @@ function isExpired(user) {
 async function tidyBookings() {
   const { data, error } = await supabase
     .from("trial_bookings").select("*")
-    .eq("status", "booked").is("emailed_at", null).gte("slot_at", new Date().toISOString());
+    .in("status", ["booked", "requested"]).is("emailed_at", null).gte("slot_at", new Date().toISOString());
   if (error) throw error;
   for (const b of data) await emailBooking(b);
   const { error: oldError } = await supabase.from("trial_bookings").delete().lt("slot_at", new Date(Date.now() - 90 * 86400000).toISOString());

@@ -14,7 +14,7 @@ const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
 const QUESTIONS = [
   ["Do my customers need an app?", "No. The page opens in their normal browser. They don't make an account, and giving their name is optional."],
-  ["Can someone set it up for me?", "Yes, if you're in Rochester, Strood, Chatham or Gillingham. Book a free trial at the bottom of this page, and we'll bring a stand and set it up with you."],
+  ["Can someone set it up for me?", "Yes. We visit shops in Rochester, Strood, Chatham and Gillingham. Book a free trial at the bottom of this page, and we'll bring a stand and set it up with you. If you're somewhere else, you can still ask."],
   ["Which phones can tap the stand?", "iPhone XS, XR and newer, and most Android phones with NFC switched on. For anyone else, you get a link to the same page that you can text or email."],
   ["What happens when someone gives a low rating?", "At 3 stars or below we ask what went wrong, and the answer goes to your dashboard. They can still post a review anywhere they like."],
   ["What happens at 4 or 5 stars?", "The rating is saved and they see a button to your Google review page. They choose whether to press it."],
