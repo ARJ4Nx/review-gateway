@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import RatingView from "../ui/RatingView.jsx";
-import { addReviewContact, fetchBizBySlug, insertReview, newId } from "../lib/data.js";
+import { fetchBizBySlug, insertReview, newId } from "../lib/data.js";
 import { Loading, Notice } from "./Shell.jsx";
 
 // What a customer sees after tapping the stand: /?biz=<slug>
@@ -38,7 +38,6 @@ export default function Customer({ slug }) {
         name={biz.name}
         googleLink={/^https?:\/\//i.test(biz.google_review_link || "") ? biz.google_review_link : ""}
         onSubmit={(rating, message, contact) => insertReview(biz.id, slug, { id: reviewId.current, rating, message, contact })}
-        onContact={(contact) => addReviewContact(reviewId.current, contact)}
         legal={<p className="rv__legal"><a href="/terms">Terms</a><a href="/privacy">Privacy</a></p>}
       />
     </div>

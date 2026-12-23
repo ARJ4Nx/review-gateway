@@ -1,21 +1,30 @@
 // The screen a customer sees after tapping the stand.
 // The live page and the phone on the website both use this exact file, so they always match.
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import "./rating.css";
 import { StarIcon } from "./bits.jsx";
-import Contact, { EMAIL_HELP, EMPTY, emailOk, tidyContact } from "./Contact.jsx";
+import { emailOk, tidyContact } from "../lib/contact.js";
 
 const WORDS = ["", "Bad", "Not great", "It was OK", "Good", "Excellent"];
 
-export default function RatingView({ name, googleLink, onSubmit, onContact, onRate, onDone, onGoogle, legal }) {
+function Steps({ at }) {
+  return (
+    <p className="rv__steps">
+      <span className="sr">Step {at} of 3</span>
+      {[1, 2, 3].map((n) => <i key={n} data-on={n <= at || undefined} />)}
+    </p>
+  );
+}
+
+export default function RatingView({ name, googleLink, onSubmit, onRate, onDone, onGoogle, legal }) {
   const [rating, setRating] = useState(0);
   const [message, setMessage] = useState("");
-  const [stage, setStage] = useState("rate"); // rate | feedback | thanks-bad | thanks-good
+  const [stage, setStage] = useState("name"); // name | email | rate | feedback | thanks-bad | thanks-good
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [who, setWho] = useState(EMPTY); // name and email, always optional
-  const [added, setAdded] = useState(false);
+  const [who, setWho] = useState({ name: "", email: "" });
+  const box = useRef(null);
   const [ripple, setRipple] = useState(0);
   const busy = useRef(false);
   const dragging = useRef(false);
@@ -34,11 +43,9 @@ export default function RatingView({ name, googleLink, onSubmit, onContact, onRa
     if (star && e.currentTarget.contains(star)) pick(Number(star.dataset.star));
   };
 
-  // The rating is saved here, before a happy customer is asked for anything else, so skipping the rest never loses it.
   const send = async (text) => {
     if (busy.current) return; // a double tap must not save two reviews
     const contact = tidyContact(who);
-    if (!emailOk(contact.email)) return setError(EMAIL_HELP);
     busy.current = true;
     setSaving(true);
     setError("");
@@ -54,29 +61,22 @@ export default function RatingView({ name, googleLink, onSubmit, onContact, onRa
     }
   };
 
-  // A happy customer can add their name after the rating is already in
-  const addContact = async (e) => {
+  // One question at a time: name, then email, then the stars
+  const go = (to) => { setError(""); setStage(to); };
+  const next = (e) => {
     e.preventDefault();
-    if (busy.current) return;
-    const contact = tidyContact(who);
-    if (!contact.name && !contact.email) return setError("Add your name or email first.");
-    if (!emailOk(contact.email)) return setError(EMAIL_HELP);
-    busy.current = true;
-    setSaving(true);
-    setError("");
-    try {
-      await onContact?.(contact);
-      setAdded(true);
-      onDone?.(rating, "", contact);
-    } catch {
-      setError("That didn't send. Check your signal and try again.");
-    } finally {
-      busy.current = false;
-      setSaving(false);
-    }
+    const { name: n, email } = tidyContact(who);
+    if (stage === "name") return n ? go("email") : setError("Type your name, or press Skip.");
+    if (!email) return setError("Type your email, or press Skip.");
+    if (!emailOk(email)) return setError("That email doesn't look right.");
+    go("rate");
   };
-
-  const hasGoogle = Boolean(googleLink || onGoogle);
+  const skip = () => {
+    setWho((w) => ({ ...w, [stage]: "" }));
+    go(stage === "name" ? "email" : "rate");
+  };
+  // Opens the keyboard on the second question, so there is nothing extra to tap
+  useEffect(() => { if (stage === "email") box.current?.focus({ preventScroll: true }); }, [stage]);
 
   return (
     <div className="rv mist" data-stage={stage}>
@@ -84,8 +84,27 @@ export default function RatingView({ name, googleLink, onSubmit, onContact, onRa
         {ripple > 0 && <span key={ripple} style={{ "--x": rating }}><i /><i /><i /></span>}
       </div>
       <div className="rv__in">
+        {(stage === "name" || stage === "email") && (
+          <form className="rv__ask" onSubmit={next} noValidate key={stage}>
+            <Steps at={stage === "name" ? 1 : 2} />
+            <header className="rv__head rv__head--left">
+              {stage === "name" ? <p>Rate your visit to {name}</p> : <p>So {name} can reply to you</p>}
+              <h1><label htmlFor={`rv-${stage}`}>{stage === "name" ? "What's your name?" : "What's your email?"}</label></h1>
+            </header>
+            {stage === "name" ? (
+              <input ref={box} id="rv-name" className="input" name="name" autoComplete="name" autoCapitalize="words" placeholder="First and last name" enterKeyHint="next" maxLength={80} value={who.name} onChange={(e) => { setWho({ ...who, name: e.target.value }); setError(""); }} />
+            ) : (
+              <input ref={box} id="rv-email" className="input" type="email" name="email" autoComplete="email" placeholder="you@example.com" enterKeyHint="next" maxLength={254} value={who.email} onChange={(e) => { setWho({ ...who, email: e.target.value }); setError(""); }} />
+            )}
+            {error && <p className="error" role="alert">{error}</p>}
+            <button type="submit" className="btn btn--wide">Next</button>
+            <button type="button" className="link rv__skip" onClick={skip}>Skip</button>
+          </form>
+        )}
+
         {stage === "rate" && (
           <>
+            <Steps at={3} />
             <header className="rv__head">
               <h1>{name}</h1>
               <p>How was your experience?</p>
@@ -141,16 +160,12 @@ export default function RatingView({ name, googleLink, onSubmit, onContact, onRa
             <div className="rv__form">
               <textarea
                 className="input"
-                rows={4}
+                rows={5}
                 aria-label="What happened?"
                 placeholder="What happened?"
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
               />
-              <fieldset className="rv__reply">
-                <legend>Want a reply? <span>Optional</span></legend>
-                <Contact value={who} onChange={(v) => { setWho(v); setError(""); }} />
-              </fieldset>
               <button type="button" className="link rv__back" onClick={() => { setError(""); setStage("rate"); }}>Change my rating</button>
             </div>
             <div className="rv__foot">
@@ -186,7 +201,7 @@ export default function RatingView({ name, googleLink, onSubmit, onContact, onRa
               <div className="rv__card">
                 <span className="rv__tick"><Check size={28} strokeWidth={2.6} /></span>
                 <h1>Thanks so much</h1>
-                {hasGoogle ? (
+                {googleLink || onGoogle ? (
                   <>
                     <p>Mind sharing that on Google? It really helps {name}.</p>
                     {onGoogle ? (
@@ -197,19 +212,6 @@ export default function RatingView({ name, googleLink, onSubmit, onContact, onRa
                   </>
                 ) : (
                   <p>{name} will see your rating.</p>
-                )}
-                {added ? (
-                  <p className="rv__added">Got it. {name} will know it was you.</p>
-                ) : (
-                  <form className="rv__sign" onSubmit={addContact} noValidate>
-                    <h2>Let them know it was you</h2>
-                    <p>Optional. Only {name} sees this.</p>
-                    <Contact value={who} onChange={(v) => { setWho(v); setError(""); }} />
-                    {error && <p className="error" role="alert">{error}</p>}
-                    <button type="submit" className={`btn btn--wide${hasGoogle ? " btn--soft" : ""}`} disabled={saving}>
-                      {saving ? <><span className="spin" /> Sending</> : "Send my details"}
-                    </button>
-                  </form>
                 )}
               </div>
             </div>

@@ -60,12 +60,6 @@ export async function insertReview(businessId, slug, { id, rating, message, cont
   if (rpcError) console.error("Review saved, but the counter did not update:", rpcError.message);
 }
 
-// Adds a name and email to a rating that is already saved. The database allows this once, within an hour.
-export async function addReviewContact(id, { name, email }) {
-  const { error } = await supabase.rpc("add_review_contact", { p_id: id, p_name: name, p_email: email });
-  if (error) throw error;
-}
-
 async function makeUniqueSlug(name) {
   const base = slugify(name) || "business";
   let slug = base;

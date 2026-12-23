@@ -286,13 +286,13 @@ export default function Landing({ goSignup, goLogin }) {
         <section className="step step--rate" ref={rate}>
           <div className="step__stick">
             <div className="step__copy">
-              <h2>{rated ? (rated <= 3 ? mine ? "Sent to the owner" : "Now say what went wrong" : "Nice. That's all it takes") : "Go on, rate it"}</h2>
+              <h2>{rated ? (rated <= 3 ? mine ? "Sent to the owner" : "Now say what went wrong" : "Nice. That's all it takes") : "Go on, try it"}</h2>
               <p>
                 {rated
                   ? rated <= 3
                     ? mine ? "Keep scrolling to see where your message went." : "Press Continue and type a message. Then scroll down to see who gets it."
                     : "Press Continue. Happy customers get a button to your Google page, and it's up to them if they press it."
-                  : "The phone works. This is the page your customers get, so pick a star."}
+                  : "The phone works. This is what your customers get. Type a name or press Skip, then pick a star."}
               </p>
               <label className="shop"><span>Put your shop's name on it</span>
                 <input className="input" value={shop} maxLength={28} autoComplete="off" placeholder="The Corner Cafe" onChange={(e) => setShop(e.target.value)} />

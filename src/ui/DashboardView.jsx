@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { LayoutGrid, MessageSquare, Settings, LogOut } from "lucide-react";
 import "./dashboard.css";
 import { CopyRow, Mark, Stars, StarIcon } from "./bits.jsx";
-import { emailOk } from "./Contact.jsx";
+import { emailOk } from "../lib/contact.js";
 import { BILLING_PORTAL, TIERS, limitFor } from "../lib/plans.js";
 
 const NAV = [
