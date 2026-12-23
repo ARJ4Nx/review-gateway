@@ -19,6 +19,7 @@ const QUESTIONS = [
   ["Do my customers need an app?", "No. The page opens in their normal browser. They don't make an account, and giving their name is optional."],
   ["Who sets it up?", "We do. Book a free trial, and we'll bring your stand and set it up with you in about 5 minutes. We visit shops in Rochester, Strood, Chatham and Gillingham. If you're somewhere else, you can still ask."],
   ["Do I keep the stand?", "It's on loan while you use your 30 free reviews. Pick a paid plan and it's yours to keep, free for the first 100 shops. If you don't want one, we collect it and you pay nothing."],
+  ["What happens after 30 free reviews?", "Your page keeps working and new reviews are still saved. Pick a paid plan to see the new ones. The first 30 stay in your dashboard either way."],
   ["Which phones can tap the stand?", "iPhone XS, XR and newer, and most Android phones with NFC switched on. For anyone else, you get a link to the same page that you can text or email."],
   ["What happens when someone gives a low rating?", "At 3 stars or below we ask what went wrong, and the answer goes to your dashboard. They can still post a review anywhere they like."],
   ["What happens at 4 or 5 stars?", "The rating is saved and they see a button to your Google review page. They choose whether to press it."],

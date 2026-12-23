@@ -9,6 +9,8 @@ import { Loading, Notice } from "./screens/Shell.jsx";
 const Landing = lazy(() => import("./landing/Landing.jsx"));
 const Legal = lazy(() => import("./screens/Legal.jsx"));
 const Auth = lazy(() => import("./screens/Auth.jsx"));
+const Forgot = lazy(() => import("./screens/Forgot.jsx"));
+const Reset = lazy(() => import("./screens/Reset.jsx"));
 const Claim = lazy(() => import("./screens/Claim.jsx"));
 const Admin = lazy(() => import("./screens/Admin.jsx"));
 const Trial = lazy(() => import("./screens/Trial.jsx"));
@@ -17,7 +19,7 @@ const Dashboard = lazy(() => import("./screens/Dashboard.jsx"));
 upgradeOldLink();
 
 const NEEDS_ACCOUNT = ["login", "setup", "admin", "dashboard"];
-const TITLES = { home: "Review Gateway", login: "Log in", setup: "Set up your account", admin: "Shop accounts", dashboard: "Dashboard", trial: "Book a free trial", terms: "Terms of Service", privacy: "Privacy Policy", cookies: "Cookies Policy", copyright: "Copyright", missing: "Page not found" };
+const TITLES = { home: "Review Gateway", login: "Log in", forgot: "Forgot your password?", reset: "Choose a new password", setup: "Set up your account", admin: "Shop accounts", dashboard: "Dashboard", trial: "Book a free trial", terms: "Terms of Service", privacy: "Privacy Policy", cookies: "Cookies Policy", copyright: "Copyright", missing: "Page not found" };
 
 export default function App() {
   const [route, setRoute] = useState(readRoute);
@@ -97,6 +99,8 @@ export default function App() {
       {page === "trial" && <Trial />}
       {["terms", "privacy", "cookies", "copyright"].includes(page) && <Legal page={page} />}
       {page === "login" && <Auth openAccount={openAccount} />}
+      {page === "forgot" && <Forgot />}
+      {page === "reset" && <Reset openAccount={openAccount} onDone={() => go("/login", true)} />}
       {page === "setup" && <Claim user={account.user} onClaimed={openAccount} onLogout={logOut} onNeedLogin={() => setAccount(null)} />}
       {page === "admin" && <Admin onLogout={logOut} />}
       {page === "dashboard" && (

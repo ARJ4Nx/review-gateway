@@ -145,7 +145,7 @@ function Overview({ biz, reviews, shareUrl, setTab }) {
 
         <section className="db__panel db__use">
           <h2>{tier.name} plan</h2>
-          <p><b>{count}</b> of {limit.toLocaleString("en-GB")} reviews used{tier.period === "month" ? " this month" : ""}</p>
+          <p><b>{tier.period === "month" ? count : Math.min(count, limit)}</b> of {limit.toLocaleString("en-GB")} reviews used{tier.period === "month" ? " this month" : ""}</p>
           <i role="presentation"><b style={{ transform: `scaleX(${Math.min(1, count / limit)})` }} /></i>
         </section>
       </div>
@@ -248,7 +248,7 @@ function SettingsTab({ biz, shareUrl, onSaveLink }) {
 }
 
 // The live dashboard passes in tab and onTab, so each tab has its own address. The phone on the website keeps its own.
-export default function DashboardView({ biz, reviews, shareUrl, onSaveLink, onLogout, tab: urlTab, onTab }) {
+export default function DashboardView({ biz, reviews, held = 0, shareUrl, onSaveLink, onLogout, tab: urlTab, onTab }) {
   const [ownTab, setOwnTab] = useState("overview");
   const tab = urlTab || ownTab;
   const setTabOnly = onTab || setOwnTab;
@@ -272,12 +272,21 @@ export default function DashboardView({ biz, reviews, shareUrl, onSaveLink, onLo
 
         <main className="db__main" key={tab}>
           <p className="db__name">{biz.name}</p>
-          {count >= limit && (
+          {onPaidPlan && count >= limit && (
             <p className="db__limit">
-              You've used {count} of {limit} reviews {tier.period === "lifetime" ? "on the free plan" : "this month"}. New ones are still being collected.{" "}
-              {onPaidPlan ? <>To move to a bigger plan, <a className="link" href={`mailto:${SUPPORT_EMAIL}`}>email us</a>.</> : <button type="button" className="link" onClick={() => setTab("settings")}>Choose a plan</button>}
-              {!onPaidPlan && " to keep your stand. If you don't want one, we'll collect the stand."}
+              You've used {count} of {limit} reviews this month. New ones are still being collected. To move to a bigger plan, <a className="link" href={`mailto:${SUPPORT_EMAIL}`}>email us</a>.
             </p>
+          )}
+          {!onPaidPlan && (held > 0 || count >= limit) && (
+            <section className="db__limit db__held">
+              <h2>{held > 0 ? `${plural(held, "new review")} waiting for you` : `You've used your ${limit} free reviews`}</h2>
+              <p>
+                {held > 0 ? `You've used your ${limit} free reviews. We're still saving new ones, and you'll see them all as soon as you pick a plan.` : "Your stand still works, and we'll save any new reviews. You'll need a plan to see them."}
+                {" "}The ones you have now stay here either way.
+              </p>
+              {tab !== "settings" && <button type="button" className="btn btn--small" onClick={() => setTab("settings")}>Choose a plan</button>}
+              <p>Don't want one? <a className="link" href={`mailto:${SUPPORT_EMAIL}`}>Email us</a> and we'll collect the stand.</p>
+            </section>
           )}
           {tab === "overview" && <Overview biz={biz} reviews={reviews} shareUrl={shareUrl} setTab={setTab} />}
           {tab === "reviews" && <Reviews reviews={reviews} filter={filter} setFilter={setFilter} />}

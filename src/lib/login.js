@@ -16,6 +16,8 @@ export function readLogin(value) {
   return ok ? `${plain.slice(1)}${PHONE_HOST}` : null;
 }
 
+export const isPhoneLogin = (email) => email.endsWith(PHONE_HOST);
+
 export function showLogin(email) {
   if (!email?.endsWith(PHONE_HOST)) return email || "";
   const number = email.slice(0, -PHONE_HOST.length);

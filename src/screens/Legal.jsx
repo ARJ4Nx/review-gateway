@@ -56,7 +56,7 @@ export default function Legal({ page }) {
           </ul>
 
           <h2>Who we share it with</h2>
-          <p>Only the companies that help us run the service: Supabase (database and login), Vercel (website hosting), Stripe (payments), Resend (sends us an email when a shop signs up, books a visit or nears its free limit), and Cloudflare and Google (deliver and store the emails you send us). Feedback is shown only to the business it is for. We do not sell personal data.</p>
+          <p>Only the companies that help us run the service: Supabase (database and login), Vercel (website hosting), Stripe (payments), Resend (sends password reset emails, and emails us when a shop signs up, books a visit or nears its free limit), and Cloudflare and Google (deliver and store the emails you send us). Feedback is shown only to the business it is for. We do not sell personal data.</p>
 
           <h2>Where it is stored</h2>
           <p>Some of these providers may process data outside the UK. Where they do, they use approved safeguards for international transfers.</p>
@@ -129,6 +129,7 @@ export default function Legal({ page }) {
           <h2>Plans and payment</h2>
           <ul>
             <li>The Free plan includes 30 reviews in total. Starter, Growth and Pro are monthly subscriptions at the prices shown on the Settings page, with the review allowance shown for each.</li>
+            <li>After your 30 free reviews, your customer page keeps working and we keep saving new reviews. You can see the new ones once you pick a paid plan. The reviews you could already see stay visible, even if you cancel later.</li>
             <li>Subscriptions are billed monthly in advance by Stripe and renew automatically until cancelled.</li>
             <li>You can cancel at any time from the link in Settings or in your Stripe receipt. Your plan then continues until the end of the period you have paid for, and your account moves back to Free afterwards.</li>
             <li>Payments already made are not refundable, except where the law says otherwise.</li>

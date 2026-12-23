@@ -11,7 +11,7 @@ const PER_DAY = 20; // so a flood of junk sign-ups can't use up the free emails
 const EMAILS = {
   signup: { title: "New shop signed up", note: "They did it themselves, so they don't have a stand yet. Get in touch and offer to bring one." },
   near: { title: "Free reviews running out", note: `They get ${LIMIT} free. Get in touch now and ask if they want to carry on after that.` },
-  full: { title: "Free reviews used up", note: "Their page still works. Ask them to pick a plan, which they can do from Settings in their dashboard. If they don't want one, collect the stand." },
+  full: { title: "Free reviews used up", note: "Their page still works and new reviews are saved, but they can't see new ones until they pick a plan. They can do that from Settings in their dashboard. If they don't want one, collect the stand." },
 };
 
 // Which emails this shop should have had by now

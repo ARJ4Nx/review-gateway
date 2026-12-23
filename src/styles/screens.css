@@ -16,6 +16,8 @@
 .form__lead { margin-top: 12px; color: var(--ink-2); }
 .form__small { font-size: 13px; color: var(--ink-2); text-align: center; }
 .form__swap { margin-top: 20px; text-align: center; font-size: 15px; color: var(--ink-2); }
+.form__swap--near { margin-top: 12px; }
+.form__after { margin-top: 24px; }
 .form__swap .link { min-height: 44px; color: var(--ink); }
 .form__check { display: flex; align-items: center; gap: 10px; min-height: 32px; font-size: 15px; color: var(--ink-2); cursor: pointer; }
 .form__check input { width: 20px; height: 20px; accent-color: var(--ink); }

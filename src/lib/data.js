@@ -40,6 +40,14 @@ export async function fetchReviews(businessId) {
   }
 }
 
+// How many reviews are saved but hidden, because a free shop has used all its free ones.
+// The database decides this, so it can't be got around from the browser.
+export async function fetchHeldCount() {
+  const { data, error } = await supabase.rpc("held_review_count");
+  if (error) throw error;
+  return data || 0;
+}
+
 // A random id. The fallback is for older phones without crypto.randomUUID.
 export function newId() {
   if (crypto.randomUUID) return crypto.randomUUID();

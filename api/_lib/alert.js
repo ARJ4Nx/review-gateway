@@ -1,4 +1,4 @@
-// Emails to the owner of Review Gateway. The address is a secret setting, never in the code.
+// Sends emails. Alerts go to the owner of Review Gateway, whose address is a secret setting, never in the code.
 import { SITE_URL, supabase } from "./server.js";
 import { sayWhen } from "./slots.js";
 
@@ -6,10 +6,10 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const stamp = (ms) => new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g, "");
 
 // Sends one email. "once" stops the same email going out twice. Never throws: returns true if it was sent.
-export async function emailOwner({ once, title, subject, rows, note = "", links, replyTo }) {
-  const { RESEND_API_KEY: key, ALERT_EMAIL: to } = process.env;
+export async function sendEmail({ once, to, from, subject, text, html, replyTo }) {
+  const key = process.env.RESEND_API_KEY;
   if (!key || !to) {
-    console.warn("Email alerts are not set up yet.");
+    console.warn("Emails are not set up yet.");
     return false;
   }
   try {
@@ -18,21 +18,31 @@ export async function emailOwner({ once, title, subject, rows, note = "", links,
       signal: AbortSignal.timeout(8000),
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "Idempotency-Key": once },
       body: JSON.stringify({
-        from: process.env.ALERT_FROM || "Review Gateway <bookings@reviewgateway.co.uk>",
+        from: from || process.env.ALERT_FROM || "Review Gateway <bookings@reviewgateway.co.uk>",
         to: [to],
-        subject: `${title}: ${subject}`.replace(/[\r\n]+/g, " "),
+        subject: subject.replace(/[\r\n]+/g, " "),
         ...(replyTo?.includes("@") ? { reply_to: replyTo } : {}),
-        text: [title, rows.map((r) => r.join(": ")).join("\n"), note, links.map((l) => l.join(": ")).join("\n")].filter(Boolean).join("\n\n"),
-        html: `<h2>${title}</h2><table cellpadding="6">${rows.map(([k, v]) => `<tr><td>${k}</td><td><b>${esc(v)}</b></td></tr>`).join("")}</table>${note ? `<p>${note}</p>` : ""}${links.map(([k, u]) => `<p><a href="${esc(u)}">${k}</a></p>`).join("")}`,
+        text,
+        html,
       }),
     });
     if (!res.ok) throw new Error(`email service said ${res.status}`);
     return true;
   } catch (err) {
-    console.error("Alert email failed:", err?.message);
+    console.error("Email failed:", err?.message);
     return false;
   }
 }
+
+// One alert to the owner, laid out as a small table
+export const emailOwner = ({ once, title, subject, rows, note = "", links, replyTo }) => sendEmail({
+  once,
+  to: process.env.ALERT_EMAIL,
+  subject: `${title}: ${subject}`,
+  replyTo,
+  text: [title, rows.map((r) => r.join(": ")).join("\n"), note, links.map((l) => l.join(": ")).join("\n")].filter(Boolean).join("\n\n"),
+  html: `<h2>${title}</h2><table cellpadding="6">${rows.map(([k, v]) => `<tr><td>${k}</td><td><b>${esc(v)}</b></td></tr>`).join("")}</table>${note ? `<p>${note}</p>` : ""}${links.map(([k, u]) => `<p><a href="${esc(u)}">${k}</a></p>`).join("")}`,
+});
 
 const TITLES = {
   booked: "New trial booking",

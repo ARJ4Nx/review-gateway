@@ -39,7 +39,8 @@ export default function Auth({ openAccount }) {
         {error && <p className="error" role="alert">{error}</p>}
         <button type="submit" className="btn btn--wide" disabled={busy}>{busy && <span className="spin" />}Log in</button>
       </form>
-      <p className="form__swap">New here? <a className="link" href="/trial">Book a free trial</a></p>
+      <p className="form__swap"><a className="link" href="/forgot">Forgot your password?</a></p>
+      <p className="form__swap form__swap--near">New here? <a className="link" href="/trial">Book a free trial</a></p>
     </Panel>
   );
 }

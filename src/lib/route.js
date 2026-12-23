@@ -3,6 +3,8 @@ const PAGES = {
   "/": "home",
   "/home": "home",
   "/login": "login",
+  "/forgot": "forgot",
+  "/reset": "reset",
   "/setup": "setup",
   "/admin": "admin",
   "/dashboard": "dashboard",
