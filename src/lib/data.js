@@ -24,13 +24,20 @@ export async function updateGoogleLink(id, link) {
 }
 
 export async function fetchReviews(businessId) {
-  const { data, error } = await supabase
-    .from("reviews")
-    .select("*")
-    .eq("business_id", businessId)
-    .order("created_at", { ascending: false });
-  if (error) throw error;
-  return data;
+  // Supabase sends at most 1,000 at a time, so busy shops need more than one trip
+  const all = [];
+  for (;;) {
+    const { data, error } = await supabase
+      .from("reviews")
+      .select("*")
+      .eq("business_id", businessId)
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(all.length, all.length + 999);
+    if (error) throw error;
+    all.push(...data);
+    if (data.length < 1000) return all;
+  }
 }
 
 export async function insertReview(businessId, slug, rating, message) {

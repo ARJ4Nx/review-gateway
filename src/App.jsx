@@ -1,8 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { supabase } from "./supabaseClient";
 import { fetchBizByUserId } from "./lib/data.js";
+import { readRoute, sendTo, upgradeOldLink } from "./lib/route.js";
 import Customer from "./screens/Customer.jsx";
-import { Loading } from "./screens/Shell.jsx";
+import { Loading, Notice } from "./screens/Shell.jsx";
 
 // Loaded only when needed, so customers who tap a stand get a small, fast page
 const Landing = lazy(() => import("./landing/Landing.jsx"));
@@ -12,81 +13,102 @@ const Claim = lazy(() => import("./screens/Claim.jsx"));
 const Admin = lazy(() => import("./screens/Admin.jsx"));
 const Dashboard = lazy(() => import("./screens/Dashboard.jsx"));
 
-const params = new URLSearchParams(window.location.search);
-const PAGE = params.get("page");
-const BIZ = params.get("biz");
-const LEGAL = PAGE === "terms" || PAGE === "privacy";
+upgradeOldLink();
+
+const NEEDS_ACCOUNT = ["login", "signup", "setup", "admin", "dashboard"];
+const TITLES = { home: "Review Gateway", login: "Log in", signup: "Create your account", setup: "Set up your account", admin: "Shop accounts", dashboard: "Dashboard", terms: "Terms of Service", privacy: "Privacy Policy", missing: "Page not found" };
 
 export default function App() {
-  // checking | landing | signup | login | claim | admin | dashboard | customer | legal
-  const [screen, setScreen] = useState(LEGAL ? "legal" : BIZ ? "customer" : "checking");
-  const [slug, setSlug] = useState(BIZ);
-  const [claimUser, setClaimUser] = useState(null);
+  const [route, setRoute] = useState(readRoute);
+  const [account, setAccount] = useState(undefined); // undefined = not checked yet, null = logged out
+  const [offline, setOffline] = useState(false);
+  const { page } = route;
 
-  // Sends a logged-in person to the right screen. Returns false if they have no business.
+  const go = useCallback((path, replace) => {
+    window.history[replace ? "replaceState" : "pushState"](null, "", path);
+    setRoute(readRoute());
+  }, []);
+
+  useEffect(() => {
+    const back = () => setRoute(readRoute());
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  }, []);
+
+  // Works out what kind of account this is. Returns false if they have no business.
   // These flags live in app_metadata, which only the server can change.
   const openAccount = useCallback(async (user) => {
     if (user.app_metadata?.must_change_password === true) {
-      setClaimUser(user);
-      setScreen("claim");
+      setAccount({ kind: "setup", user });
       return true;
     }
     if (user.app_metadata?.is_admin === true) {
-      setScreen("admin");
+      setAccount({ kind: "admin" });
       return true;
     }
     const biz = await fetchBizByUserId(user.id);
     if (!biz) return false;
-    setSlug(biz.slug);
-    setScreen("dashboard");
+    setAccount({ kind: "shop", slug: biz.slug });
     return true;
   }, []);
 
+  const needsAccount = NEEDS_ACCOUNT.includes(page);
+  useEffect(() => {
+    if (!needsAccount || account !== undefined || offline) return;
+    (async () => {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) return setAccount(null);
+      // Ask Supabase for the latest details, because the copy saved in the browser can be old
+      const { data: fresh, error } = await supabase.auth.getUser();
+      if (error && error.name === "AuthRetryableFetchError") throw error;
+      if (!fresh?.user || !(await openAccount(fresh.user))) setAccount(null);
+    })().catch(() => setOffline(true));
+  }, [needsAccount, account, offline, openAccount]);
+
+  const checking = needsAccount && account === undefined;
+  const target = needsAccount && !checking ? sendTo(page, account) : null;
+  useEffect(() => { if (target) go(target, true); }, [target, go]);
+
+  useEffect(() => {
+    if (TITLES[page]) document.title = page === "home" ? TITLES.home : `${TITLES[page]} | Review Gateway`;
+    if (page !== "home") window.scrollTo({ top: 0, behavior: "instant" });
+  }, [page]);
+
   const logOut = async () => {
     await supabase.auth.signOut();
-    setClaimUser(null);
-    setSlug(null);
-    setScreen("landing");
+    setAccount(null);
+    go("/", true);
   };
 
-  useEffect(() => {
-    if (LEGAL || BIZ) return;
-    // ?page=home shows the website even when you are logged in
-    if (PAGE === "home") return setScreen("landing");
-    const fallback = PAGE === "admin" || PAGE === "login" ? "login" : "landing";
-    supabase.auth.getSession().then(async ({ data }) => {
-      if (data.session) {
-        // Ask Supabase for the latest details, because the copy saved in the browser can be old
-        const { data: fresh } = await supabase.auth.getUser();
-        if (await openAccount(fresh?.user || data.session.user)) return;
-      }
-      setScreen(fallback);
-    }).catch(() => setScreen(fallback));
-  }, [openAccount]);
-
-  useEffect(() => {
-    if (screen !== "landing" && screen !== "checking") window.scrollTo({ top: 0, behavior: "instant" });
-  }, [screen]);
+  if (needsAccount && offline) {
+    return (
+      <Notice title="This page didn't load">
+        <p>Check your signal and try again.</p>
+        <button type="button" className="btn" onClick={() => setOffline(false)}>Try again</button>
+      </Notice>
+    );
+  }
+  if (checking || target) return <Loading />;
 
   return (
     <Suspense fallback={<Loading />}>
-      {screen === "checking" && <Loading />}
-      {screen === "legal" && <Legal page={PAGE} />}
-      {screen === "landing" && <Landing goSignup={() => setScreen("signup")} goLogin={() => setScreen("login")} />}
-      {(screen === "signup" || screen === "login") && (
-        <Auth
-          mode={screen}
-          setMode={setScreen}
-          onAuthed={(s) => { setSlug(s); setScreen("dashboard"); }}
-          openAccount={openAccount}
-        />
+      {page === "home" && <Landing goSignup={() => go("/signup")} goLogin={() => go("/login")} />}
+      {(page === "terms" || page === "privacy") && <Legal page={page} />}
+      {(page === "signup" || page === "login") && (
+        <Auth mode={page} setMode={(m) => go(`/${m}`, true)} onAuthed={(slug) => setAccount({ kind: "shop", slug })} openAccount={openAccount} />
       )}
-      {screen === "claim" && claimUser && (
-        <Claim user={claimUser} onClaimed={openAccount} onLogout={logOut} onNeedLogin={() => { setClaimUser(null); setScreen("login"); }} />
+      {page === "setup" && <Claim user={account.user} onClaimed={openAccount} onLogout={logOut} onNeedLogin={() => setAccount(null)} />}
+      {page === "admin" && <Admin onLogout={logOut} />}
+      {page === "dashboard" && (
+        <Dashboard slug={account.slug} onLogout={logOut} tab={route.tab} onTab={(t) => go(t === "overview" ? "/dashboard" : `/dashboard/${t}`)} />
       )}
-      {screen === "admin" && <Admin onLogout={logOut} />}
-      {screen === "dashboard" && slug && <Dashboard slug={slug} onLogout={logOut} />}
-      {screen === "customer" && slug && <Customer slug={slug} />}
+      {page === "customer" && <Customer slug={route.slug} />}
+      {page === "missing" && (
+        <Notice title="We couldn't find that page">
+          <p>The address might be typed wrong.</p>
+          <a className="btn" href="/">Go to the home page</a>
+        </Notice>
+      )}
     </Suspense>
   );
 }

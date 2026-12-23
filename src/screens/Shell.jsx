@@ -4,12 +4,12 @@ import { Mark } from "../ui/bits.jsx";
 export function Panel({ title, children, ...rest }) {
   return (
     <div className="shell mist">
-      <a className="shell__home" href="./"><Mark size={26} />Review Gateway</a>
+      <a className="shell__home" href="/"><Mark size={26} />Review Gateway</a>
       <main className="shell__panel glass" {...rest}>
         <h1>{title}</h1>
         {children}
       </main>
-      <p className="shell__legal"><a href="?page=terms">Terms</a><a href="?page=privacy">Privacy</a></p>
+      <p className="shell__legal"><a href="/terms">Terms</a><a href="/privacy">Privacy</a></p>
     </div>
   );
 }

@@ -37,7 +37,7 @@ export default function Auth({ mode, setMode, onAuthed, openAccount }) {
         if (!opened) throw new Error("No business found for this account.");
       }
     } catch (err) {
-      setError(err.message || "Something went wrong.");
+      setError(/fetch|network|load failed/i.test(err.message) ? "Couldn't connect. Check your signal and try again." : err.message || "Something went wrong.");
       setBusy(false);
     }
   };
@@ -62,7 +62,7 @@ export default function Auth({ mode, setMode, onAuthed, openAccount }) {
         </button>
         {signup && (
           <p className="form__small">
-            By creating an account you agree to our <a href="?page=terms">Terms</a> and <a href="?page=privacy">Privacy Policy</a>.
+            By creating an account you agree to our <a href="/terms">Terms</a> and <a href="/privacy">Privacy Policy</a>.
           </p>
         )}
       </form>

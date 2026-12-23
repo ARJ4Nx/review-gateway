@@ -11,7 +11,7 @@ export default function Legal({ page }) {
   return (
     <div className="legal mist">
       <main className="legal__in">
-        <a className="legal__home" href="./">Review Gateway</a>
+        <a className="legal__home" href="/">Review Gateway</a>
       {page === "privacy" ? (
         <div>
           <h1>Privacy Policy</h1>
@@ -93,7 +93,7 @@ export default function Legal({ page }) {
           <p>You can stop using the service at any time. We may suspend or close an account that breaks these terms.</p>
 
           <h2>General</h2>
-          <p>These terms are governed by the law of England and Wales, and the courts of England and Wales have jurisdiction. We may update these terms, and the date at the top will change when we do. Questions: {contact}. See also our <a href="?page=privacy">Privacy Policy</a>.</p>
+          <p>These terms are governed by the law of England and Wales, and the courts of England and Wales have jurisdiction. We may update these terms, and the date at the top will change when we do. Questions: {contact}. See also our <a href="/privacy">Privacy Policy</a>.</p>
         </div>
       )}
       </main>

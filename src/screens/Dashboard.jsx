@@ -4,7 +4,7 @@ import { fetchBizBySlug, fetchReviews, updateGoogleLink } from "../lib/data.js";
 import { SITE_URL } from "../lib/plans.js";
 import { Loading, Notice } from "./Shell.jsx";
 
-export default function Dashboard({ slug, onLogout }) {
+export default function Dashboard({ slug, onLogout, tab, onTab }) {
   const [biz, setBiz] = useState(null);
   const [reviews, setReviews] = useState([]);
   const [failed, setFailed] = useState(false);
@@ -49,6 +49,8 @@ export default function Dashboard({ slug, onLogout }) {
         shareUrl={`${SITE_URL}/?biz=${biz.slug}`}
         onSaveLink={async (link) => { await updateGoogleLink(biz.id, link); setBiz((b) => ({ ...b, google_review_link: link })); }}
         onLogout={onLogout}
+        tab={tab}
+        onTab={onTab}
       />
     </div>
   );
