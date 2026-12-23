@@ -21,7 +21,13 @@ const QUESTIONS = [
 ];
 
 const shopFromLink = () => (new URLSearchParams(window.location.search).get("shop") || "").slice(0, 28);
-const hasWebGL = () => { try { return Boolean(document.createElement("canvas").getContext("webgl2")); } catch { return false; } };
+const hasWebGL = () => {
+  try {
+    const gl = document.createElement("canvas").getContext("webgl2");
+    gl?.getExtension("WEBGL_lose_context")?.loseContext(); // only a test, so give it back
+    return Boolean(gl);
+  } catch { return false; }
+};
 
 function Pricing({ goSignup, onChange }) {
   const [pos, setPos] = useState(38);
@@ -65,6 +71,7 @@ export default function Landing({ goSignup, goLogin }) {
   const [round, setRound] = useState(0);
   const [flat, setFlat] = useState(() => !hasWebGL());
   const [under, setUnder] = useState(false);
+  const [redo, setRedo] = useState(0); // goes up when a phone drops the 3D and it has to be built again
 
   const canvas = useRef(null), phone = useRef(null), stage = useRef(null);
   const hero = useRef(null), tap = useRef(null), rate = useRef(null), priv = useRef(null), end = useRef(null), price = useRef(null);
@@ -75,16 +82,30 @@ export default function Landing({ goSignup, goLogin }) {
   live.current.stand = stand;
 
   useEffect(() => {
-    document.title = "Review Gateway";
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let map = [], fades = [], H = 1, pricesEnd = 0, privTop = 0, drainAt = 0;
+    let map = [], fades = [], H = 1, pricesEnd = 0, privTop = 0, drainAt = 0, rooms = [306, 306, 306], slots = null;
+    // The height you can always see. innerHeight changes as a phone's browser bar slides, and that made things jump.
+    const visible = () => tap.current?.querySelector(".step__stick").offsetHeight || window.innerHeight;
     const measure = () => {
       if (!end.current || !price.current) return; // the page has just been closed
-      H = window.innerHeight;
+      H = visible();
       const y = window.scrollY;
       const box = (r) => { const b = r.current.getBoundingClientRect(); return { top: b.top + y, bottom: b.bottom + y, h: b.height }; };
       const t = box(tap), r = box(rate), p = box(priv), $ = box(price), e = box(end);
       const tapRun = t.h - H;
+      // free space for the stand on a phone: under the bar and above the words, under the words, and above the footer
+      const nav = document.querySelector(".nav"), upright = window.innerWidth / H < 0.85;
+      const navEnd = nav.offsetTop + nav.offsetHeight + 12;
+      const from = (el, sec) => el.getBoundingClientRect().top + y - sec.top;
+      const [btn, foot] = end.current.querySelectorAll(":scope > .btn, .foot");
+      const over = Math.max(0, e.h - H);
+      const words = tap.current.querySelector(".step__copy");
+      slots = {
+        hero: { top: navEnd, bottom: upright ? from(hero.current.querySelector(".hero__copy"), box(hero)) - 26 : H - 24 },
+        tap: upright ? { top: words.offsetTop + words.offsetHeight + 18, bottom: H * 0.76 } : { top: navEnd, bottom: H - 40 },
+        end: { top: from(btn, e) + btn.offsetHeight - over + 20, bottom: from(foot, e) - over - 8 },
+      };
+      rooms = [tap, rate, priv].map((r) => { const c = r.current.querySelector(".step__copy"); return c.offsetTop + c.offsetHeight + 28; });
       privTop = p.top;
       pricesEnd = $.bottom - H * 0.6;
       drainAt = p.bottom - H;
@@ -107,7 +128,8 @@ export default function Landing({ goSignup, goLogin }) {
       if (y > drainAt) line = 1.25 - 1.5 * clamp((y - drainAt) / (H * 0.82));
       const l = live.current;
       const word = s < 0.55 ? l.shop || "Tap" : s > 2.4 && s < 3.4 ? WORDS[l.rated] : s > 4.6 && y < pricesEnd ? `£${l.amount}` : "";
-      return { s, line, word };
+      const room = s < 3 ? rooms[0] + (rooms[1] - rooms[0]) * clamp(s - 2) : rooms[1] + (rooms[2] - rooms[1]) * clamp(s - 3);
+      return { s, line, word, room, slots };
     };
 
     const onScreen = (matrix, s) => {
@@ -139,17 +161,29 @@ export default function Landing({ goSignup, goLogin }) {
     measure();
     const watch = new ResizeObserver(measure);
     watch.observe(document.documentElement);
+    [tap, rate, priv].forEach((r) => watch.observe(r.current.querySelector(".step__copy")));
     window.addEventListener("resize", measure);
     let stop = () => {};
+    // The 3D was dropped while the page was in the background. Build it again once it is being looked at.
+    let again = null;
+    const onLost = () => {
+      again = () => {
+        if (document.hidden) return;
+        document.removeEventListener("visibilitychange", again);
+        if (redo >= 3) setFlat(true); else setRedo((n) => n + 1);
+      };
+      document.addEventListener("visibilitychange", again);
+      again();
+    };
     if (flat) {
       let on = true;
       const tick = () => {
         if (!on) return;
         const { s } = frame();
         const W = window.innerWidth, tall = W / H < 0.85;
-        const k = (H * (tall ? 0.62 : 0.8)) / 844;
+        const k = (tall ? Math.min(H * 0.62, H - frame().room - 12) : Math.min(H * 0.8, H - 96)) / 844;
         const x = tall ? 0.5 : s < 3.5 ? 0.72 : 0.28;
-        onScreen(s > 0.8 && s < 4.4 ? `matrix(${k},0,0,${k},${W * x - 195 * k},${H * (tall ? 0.36 : 0.12)})` : null, s);
+        onScreen(s > 0.8 && s < 4.4 ? `matrix(${k},0,0,${k},${W * x - 195 * k},${H - 844 * k - 12})` : null, s);
         requestAnimationFrame(tick);
       };
       tick();
@@ -159,7 +193,7 @@ export default function Landing({ goSignup, goLogin }) {
       const wait = setTimeout(() => {
         if (!canvas.current) return;
         try {
-          stage.current = createStage(canvas.current, { calm, frame, onScreen });
+          stage.current = createStage(canvas.current, { calm, frame, onScreen, visible, onLost });
         } catch (e) {
           console.warn("3D could not start, showing the simple version:", e.message);
           setFlat(true);
@@ -169,8 +203,8 @@ export default function Landing({ goSignup, goLogin }) {
       }, 30);
       stop = () => { clearTimeout(wait); stage.current?.destroy(); stage.current = null; };
     }
-    return () => { stop(); watch.disconnect(); window.removeEventListener("resize", measure); };
-  }, [flat]);
+    return () => { stop(); if (again) document.removeEventListener("visibilitychange", again); watch.disconnect(); window.removeEventListener("resize", measure); };
+  }, [flat, redo]);
 
   useEffect(() => { stage.current?.setStand?.(stand); }, [stand]);
 
@@ -194,7 +228,7 @@ export default function Landing({ goSignup, goLogin }) {
 
   return (
     <div className="site" data-flat={flat || undefined} data-under={under || undefined}>
-      <canvas ref={canvas} className="stage" aria-hidden="true" />
+      <canvas key={redo} ref={canvas} className="stage" aria-hidden="true" />
       <div ref={phone} className="phone" role="group" aria-label="Example phone you can use">
         <PhoneScreen
           shop={shop}
@@ -208,7 +242,7 @@ export default function Landing({ goSignup, goLogin }) {
       </div>
 
       <header className="nav glass">
-        <a className="nav__home" href="./" onClick={go(hero)}><Mark size={24} /><span>Review Gateway</span></a>
+        <a className="nav__home" href="/" onClick={go(hero)}><Mark size={24} /><span>Review Gateway</span></a>
         <nav aria-label="Main">
           <a href="#tap" onClick={go(tap)}>How it works</a>
           <a href="#pricing" onClick={go(price)}>Pricing</a>
@@ -296,8 +330,8 @@ export default function Landing({ goSignup, goLogin }) {
             <p><Mark size={22} />Review Gateway</p>
             <nav aria-label="Footer">
               <button type="button" onClick={goLogin}>Log in</button>
-              <a href="?page=terms">Terms</a>
-              <a href="?page=privacy">Privacy</a>
+              <a href="/terms">Terms</a>
+              <a href="/privacy">Privacy</a>
             </nav>
             <small>Google is a trademark of Google LLC. Review Gateway is not part of Google or endorsed by it.</small>
           </footer>

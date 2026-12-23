@@ -7,7 +7,7 @@ import { StarIcon } from "./bits.jsx";
 
 const WORDS = ["", "Bad", "Not great", "It was OK", "Good", "Excellent"];
 
-export default function RatingView({ name, googleLink, onSubmit, onRate, onDone, onGoogle }) {
+export default function RatingView({ name, googleLink, onSubmit, onRate, onDone, onGoogle, legal }) {
   const [rating, setRating] = useState(0);
   const [message, setMessage] = useState("");
   const [stage, setStage] = useState("rate"); // rate | feedback | thanks-bad | thanks-good
@@ -167,6 +167,7 @@ export default function RatingView({ name, googleLink, onSubmit, onRate, onDone,
             </div>
           </div>
         )}
+        {legal}
       </div>
     </div>
   );

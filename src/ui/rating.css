@@ -1,6 +1,6 @@
 /* Sizes use the box this sits in (cqw, cqh), so it looks the same on a real phone and on the 3D one */
 .rv { position: relative; height: 100%; min-height: 100%; container-type: size; overflow: hidden; }
-.rv__in { position: relative; height: 100%; max-width: 440px; margin: 0 auto; padding: max(72px, 15cqh) 24px 36px; display: flex; flex-direction: column; overflow-y: auto; }
+.rv__in { position: relative; height: 100%; max-width: 440px; margin: 0 auto; padding: max(72px, 15cqh) 24px max(12px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; overflow-y: auto; }
 
 .rv__head { text-align: center; }
 .rv__head h1 { font-size: clamp(30px, 9.2cqw, 40px); }
@@ -9,19 +9,21 @@
 .rv__head--left p { text-wrap: pretty; }
 
 .rv__rate { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px 0; }
-.rv__stars { display: flex; touch-action: pan-y; }
-.rv__stars button { padding: 10px 9px; border: 0; background: none; line-height: 0; border-radius: 16px; color: rgb(255 255 255 / 0.92); filter: drop-shadow(0 3px 5px rgb(8 60 70 / 0.18)); transition: color 0.18s, transform 0.4s var(--ease); -webkit-tap-highlight-color: transparent; }
-
+.rv__stars { display: flex; max-width: 100%; touch-action: pan-y; }
+.rv__stars button { flex: 0 1 auto; padding: 10px clamp(4px, 2.3cqw, 9px); border: 0; background: none; line-height: 0; border-radius: 16px; color: rgb(255 255 255 / 0.92); filter: drop-shadow(0 3px 5px rgb(8 60 70 / 0.18)); transition: color 0.18s, transform 0.4s var(--ease); -webkit-tap-highlight-color: transparent; }
+.rv__stars svg { width: min(46px, 12cqw); height: auto; }
 .rv__stars path { stroke: rgb(12 98 107 / 0.42); stroke-width: 1; transition: stroke 0.18s; }
 .rv__stars [data-on] path { stroke: var(--star); }
-.rv__stars button:hover { transform: translateY(-3px); }
+@media (hover: hover) { .rv__stars button:hover { transform: translateY(-3px); } }
 .rv__stars button[data-on] { color: var(--star); animation: rv-pop 0.46s var(--ease) calc(var(--n) * 28ms) backwards; }
 @keyframes rv-pop { 0% { transform: scale(0.72); } 45% { transform: scale(1.14) translateY(-5px); } 100% { transform: none; } }
 .rv__word { margin-top: 16px; min-height: 28px; font-size: 18px; font-weight: 540; color: var(--ink-2); }
 
 .rv__foot { display: grid; gap: 12px; }
+.rv__legal { display: flex; justify-content: center; font-size: 13px; color: var(--ink-2); }
+.rv__legal a { padding: 12px 10px; }
 .rv__foot .btn { min-height: 56px; font-size: 17px; }
-.rv__form { flex: 1; padding: 28px 0 24px; }
+.rv__form { flex: 1; display: flex; flex-direction: column; align-items: flex-start; padding: 28px 0 24px; }
 .rv__form .input { border-radius: 20px; padding: 18px; font-size: 17px; resize: none; }
 .rv__back { margin-top: 16px; min-height: 44px; font-size: 15px; color: var(--ink-2); }
 
@@ -49,4 +51,16 @@
 .rv__card dt { color: var(--ink-2); white-space: nowrap; }
 .rv__card dd { margin: 0; font-weight: 560; text-align: right; overflow-wrap: anywhere; }
 
-@container (max-height: 560px) { .rv__in { padding-top: 32px; } }
+@container (max-height: 560px) {
+  .rv__in { padding-top: 32px; }
+  .rv__rate { padding: 12px 0; }
+  .rv__form { padding: 16px 0 12px; }
+  .rv__form .input { height: 116px; }
+}
+/* a phone turned sideways */
+@container (min-width: 560px) and (max-height: 430px) {
+  .rv__in { max-width: 600px; padding-top: 20px; }
+  .rv__head h1 { font-size: 28px; }
+  .rv__head p { margin-top: 6px; font-size: 16px; }
+  .rv__word { margin-top: 6px; }
+}

@@ -183,7 +183,7 @@ const at = (list, s) => {
 
 /* ---------- the stage ---------- */
 
-export function createStage(canvas, { calm, frame, onScreen }) {
+export function createStage(canvas, { calm, frame, onScreen, visible, onLost }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // the last shader does the colour conversion
   renderer.autoClear = false;
@@ -326,18 +326,23 @@ export function createStage(canvas, { calm, frame, onScreen }) {
   const finalMat = shader(S.finalFrag, { uTex: { value: null }, uTime: time, uLine: { value: -1 }, uAspect: { value: 1 }, uChop: { value: 0 } });
 
   /* sizes */
-  let W = 1, H = 1, tall = false, dist = 7.6;
+  // H is the whole canvas. V is the part you can always see: on a phone the browser's own bar covers the rest.
+  // Everything is laid out inside V, and the picture simply carries on underneath the bar.
+  let W = 1, H = 1, V = 1, tall = false, low = false, dist = 7.6, sized = "";
   const resize = () => {
-    W = canvas.clientWidth || window.innerWidth;
-    H = canvas.clientHeight || window.innerHeight;
+    const w0 = canvas.clientWidth || window.innerWidth, h0 = canvas.clientHeight || window.innerHeight;
+    const v0 = Math.min(h0, visible?.() || h0);
+    const now = [w0, h0, v0, dpr].join();
+    if (now === sized) return; // phones say "resize" every time the browser bar slides, when nothing here has changed
+    sized = now;
+    W = w0; H = h0; V = v0;
     renderer.setPixelRatio(dpr);
     renderer.setSize(W, H, false);
-    camera.aspect = mirrorCam.aspect = W / H;
-    tall = W / H < 0.85;
-    dist = tall ? clamp(5.4 / (W / H), 7.6, 13) : clamp(11.6 / (W / H), 7.2, 11);
-    camera.updateProjectionMatrix();
-    mirrorCam.projectionMatrix.copy(camera.projectionMatrix);
-    mirrorCam.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+    tall = W / V < 0.85;
+    low = !tall && V < 480; // a phone turned sideways
+    dist = tall ? clamp(5.4 / (W / V), 7.6, 13) : clamp(11.6 / (W / V), 7.2, 11);
+    camera.setViewOffset(W, V, 0, 0, W, H);
+    mirrorCam.setViewOffset(W, V, 0, V - H, W, H);
     const w = Math.round(W * dpr), h = Math.round(H * dpr);
     sceneRT?.dispose(); sumRT?.dispose();
     sceneRT = rt(w, h, { depthBuffer: true, samples: 4 });
@@ -383,6 +388,9 @@ export function createStage(canvas, { calm, frame, onScreen }) {
   window.addEventListener("pointerdown", down);
   window.addEventListener("pointerup", up);
   window.addEventListener("pointercancel", up);
+  // phones can switch the graphics off while the page is in the background
+  const lost = (e) => { e.preventDefault(); running = false; onLost?.(); };
+  canvas.addEventListener("webglcontextlost", lost);
 
   /* moving things: remember last frame so fast moves can be blurred like film */
   const track = (o) => ({ o, p: new THREE.Vector3(), q: new THREE.Quaternion(), s: 1, p0: new THREE.Vector3(), q0: new THREE.Quaternion(), s0: 1 });
@@ -393,21 +401,46 @@ export function createStage(canvas, { calm, frame, onScreen }) {
   const axis = new THREE.Vector3();
   const camQ = new THREE.Quaternion();
 
-  let running = true, last = 0, start = 0, landed = calm, slow = 0, rain = 0, rainDebt = 0, simDebt = 0, ready = false, s = null, lastS = 0, frames = 0, lookNow = 1;
+  let running = true, last = 0, start = 0, landed = calm, slow = 0, rain = 0, rainDebt = 0, simDebt = 0, ready = false, s = null, lastS = 0, frames = 0, lookNow = 1, room = 0;
   const FLY = 2.3;
   const path = new THREE.CatmullRomCurve3([[-9, 4.6, -44], [-3.4, 2.6, -13], [0, 0, 3], [0, 0.6, 0.5], [0, 0, 0]].map((p) => new THREE.Vector3(...p)));
 
+  // On phones the words and the stand share a small screen. The page measures the free space (in pixels from the top)
+  // and this works out how far away the stand must be, and where the camera must look, to stand exactly in it.
+  let fitKey = "", fitP = null;
+  const fitted = (slots) => {
+    const key = sized + JSON.stringify(slots);
+    if (key === fitKey) return fitP;
+    fitKey = key;
+    const base = tall ? TALL : WIDE, k = Math.tan((FOV / 2) * RAD);
+    const fit = ({ top, bottom }) => {
+      const up = Math.atan((1 - (2 * top) / V) * k), down = Math.atan((1 - (2 * bottom) / V) * k);
+      let near = 3, far = 90;
+      for (let i = 0; i < 24; i++) { const d = (near + far) / 2; if (Math.atan(0.64 / d) + Math.atan(1.5 / d) > up - down) near = d; else far = d; }
+      const d = Math.max(near, 2.5 / (2 * k * (W / V) * 0.9)); // never wider than the screen
+      const middle = (up + down) / 2 - (Math.atan(0.64 / d) - Math.atan(1.5 / d)) / 2;
+      return { z: dist - d - 0.3, look: 1.5 - dist * Math.tan(middle), ok: bottom - top > 70 };
+    };
+    const f = { 0: fit(slots.hero), 1: fit(slots.tap), 2: fit(slots.tap), 6: fit(slots.end) };
+    fitP = {
+      ...base,
+      stand: base.stand.map((p, i) => (f[i] ? { ...p, z: f[i].z, x: low && i === 0 ? 0.5 : p.x } : p)),
+      look: base.look.map((p, i) => (f[i] ? f[i].look : p)),
+      noEnd: !f[6].ok,
+    };
+    return fitP;
+  };
+
   const pose = (dt, now) => {
-    const P = tall ? TALL : WIDE;
     const target = frame();
+    const P = tall || low ? fitted(target.slots) : WIDE;
     s = s === null || calm ? target.s : mix(s, target.s, 1 - Math.exp(-dt * 9));
     const speed = Math.abs(s - lastS) / Math.max(dt, 0.001);
     lastS = s;
 
     ptr.sx = mix(ptr.sx, calm ? 0 : ptr.x, 1 - Math.exp(-dt * 4));
     ptr.sy = mix(ptr.sy, calm ? 0 : ptr.y, 1 - Math.exp(-dt * 4));
-    const squat = tall && H < 740 ? clamp(1 - s) : 0; // short phones: a smaller stand, lower down
-    const look = at(P.look, s) + squat * 0.5;
+    const look = at(P.look, s);
     camera.position.set(ptr.sx * 0.22, 1.5 + ptr.sy * 0.08, dist);
     lookNow = look;
     camera.lookAt(ptr.sx * 0.05, look, 0);
@@ -422,8 +455,7 @@ export function createStage(canvas, { calm, frame, onScreen }) {
       if (Math.abs(ptr.vel) < 1.6) ptr.spin = mix(ptr.spin, rest, 1 - Math.exp(-dt * 1.7));
     }
     const a = at(P.stand, s);
-    a.z -= squat * 2.6;
-    const half = (z) => Math.tan((FOV / 2) * RAD) * (dist - z) * (W / H);
+    const half = (z) => Math.tan((FOV / 2) * RAD) * (dist - z) * (W / V);
     let x = a.x * half(a.z), y = 0, z = a.z, ry = a.ry + ptr.spin + ptr.sx * 0.12, rx = 0, rz = 0;
     if (!landed) {
       const t = clamp((now - start) / 1000 / FLY);
@@ -443,19 +475,23 @@ export function createStage(canvas, { calm, frame, onScreen }) {
     const showBlack = s > 4.6;
     const main = tracked[chosen === "white" ? 0 : 1], other = tracked[chosen === "white" ? 1 : 0];
     main.p.set(x, y, z); main.q.setFromEuler(euler.set(rx, ry, rz, "YXZ"));
-    main.o.visible = true;
+    main.o.visible = !(P.noEnd && s > 5);
     // the other colour joins at the end of the page
     const j = ease(clamp(s - 5));
-    other.o.visible = showBlack;
-    other.p.set(mix(half(-1) * (tall ? 3 : 2.3), (tall ? 0.36 : 0.17) * half(tall ? -5.6 : -5), j), 0, tall ? -5.6 : -5);
+    other.o.visible = showBlack && !P.noEnd;
+    other.p.set(mix(half(-1) * (tall ? 3 : 2.3), (tall ? 0.36 : 0.17) * half(tall || low ? a.z - 1.2 : -5), j), 0, tall || low ? Math.min(-3, a.z - 1.2) : -5);
     other.q.setFromEuler(euler.set(0, mix(-1.4, -0.36, j) + ptr.spin, 0));
 
     // phone: placed by where it should sit on the glass of your screen
     const b = at(P.phone, s);
     const D = dist * 0.56, hh = Math.tan((FOV / 2) * RAD) * D;
-    const maxH = tall ? Math.min(b.h, (H - 306) / H) : Math.min(b.h, (W * 0.46) / (H * 0.5));
+    // the phone fills the space left under the words, and never slips behind the browser bar
+    room = room ? mix(room, target.room, 1 - Math.exp(-dt * 8)) : target.room;
+    const maxH = tall ? Math.min(b.h, (V - room) / V) : Math.min(b.h, (W * 0.46) / (V * 0.5), (V - 88) / V);
+    const bottom = -1 + 2 * (12 / V) + maxH; // its middle, when it stands 12px above the bottom edge
+    const settled = clamp(1 - Math.abs(s - 3.5) * 2 + 1.4);
     const t2 = tracked[2];
-    v.set(b.x * hh * (W / H), (b.y - (tall ? b.h - maxH : 0)) * hh + (calm ? 0 : Math.sin(now * 0.0011) * 0.008), -D).applyQuaternion(camQ).add(camera.position);
+    v.set(b.x * hh * (W / V), (tall ? mix(b.y - (b.h - maxH), bottom, settled) : low ? bottom : b.y) * hh + (calm ? 0 : Math.sin(now * 0.0011) * 0.008), -D).applyQuaternion(camQ).add(camera.position);
     t2.p.copy(v);
     t2.q.setFromEuler(euler.set(b.rx - ptr.sy * 0.035, b.ry + ptr.sx * 0.06, b.rz)).premultiply(camQ);
     t2.s = (maxH * 2 * hh) / (1 + 0.026);
@@ -473,7 +509,7 @@ export function createStage(canvas, { calm, frame, onScreen }) {
     word.visible = wordMat.opacity > 0.01;
     word.userData.show = wordMat.opacity;
 
-    finalMat.uniforms.uLine.value = target.line;
+    finalMat.uniforms.uLine.value = 1 - (1 - target.line) * (V / H);
     finalMat.uniforms.uChop.value = 0.012 + Math.min(0.05, speed * 0.02);
     return speed;
   };
@@ -497,7 +533,7 @@ export function createStage(canvas, { calm, frame, onScreen }) {
       while (rainDebt > 1) { rainDebt -= 1; drop((Math.random() - 0.5) * half0() * 2.2, dist - 3.4 - Math.random() ** 1.4 * 9, 0.26, -0.16 - Math.random() * 0.12); }
     }
   };
-  const half0 = () => Math.tan((FOV / 2) * RAD) * dist * (W / H);
+  const half0 = () => Math.tan((FOV / 2) * RAD) * dist * (W / V);
 
   const simulate = (dt) => {
     simDebt = Math.min(simDebt + dt * 60, 3);
@@ -622,6 +658,7 @@ export function createStage(canvas, { calm, frame, onScreen }) {
     rain(n) { rain = n; },
     destroy() {
       running = false;
+      canvas.removeEventListener("webglcontextlost", lost);
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerdown", down);
@@ -630,6 +667,7 @@ export function createStage(canvas, { calm, frame, onScreen }) {
       [scene, phoneScene].forEach((sc) => sc.traverse((o) => { o.geometry?.dispose(); [].concat(o.material || []).forEach((m) => { m.map?.dispose(); m.dispose(); }); }));
       [simA, simB, mirror, sceneRT, sumRT].forEach((t) => t.dispose());
       renderer.dispose();
+      renderer.forceContextLoss(); // hands the graphics memory straight back
     },
   };
 }

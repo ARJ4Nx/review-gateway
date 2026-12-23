@@ -73,7 +73,7 @@ svg { flex: none; }
   font-weight: 560; line-height: 1.2; text-decoration: none; text-align: center; white-space: nowrap;
   transition: background-color 0.2s var(--ease), transform 0.2s var(--ease), opacity 0.2s;
 }
-.btn:hover { background: #16414a; }
+@media (hover: hover) { .btn:hover { background: #16414a; } }
 .btn:active { transform: scale(0.975); }
 .btn:disabled { opacity: 0.42; background: var(--ink); transform: none; }
 .btn--wide { width: 100%; }

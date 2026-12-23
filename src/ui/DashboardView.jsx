@@ -232,14 +232,17 @@ function SettingsTab({ biz, shareUrl, onSaveLink }) {
             </p>
           )}
         </section>
-        <p className="db__legal"><a href="?page=terms">Terms</a><a href="?page=privacy">Privacy</a></p>
+        <p className="db__legal"><a href="/terms">Terms</a><a href="/privacy">Privacy</a></p>
       </div>
     </>
   );
 }
 
-export default function DashboardView({ biz, reviews, shareUrl, onSaveLink, onLogout }) {
-  const [tab, setTabOnly] = useState("overview");
+// The live dashboard passes in tab and onTab, so each tab has its own address. The phone on the website keeps its own.
+export default function DashboardView({ biz, reviews, shareUrl, onSaveLink, onLogout, tab: urlTab, onTab }) {
+  const [ownTab, setOwnTab] = useState("overview");
+  const tab = urlTab || ownTab;
+  const setTabOnly = onTab || setOwnTab;
   const [filter, setFilter] = useState("all");
   const setTab = (t, f) => { setTabOnly(t); if (f) setFilter(f); };
   const { count, limit, tier } = limitFor(biz);
@@ -251,7 +254,7 @@ export default function DashboardView({ biz, reviews, shareUrl, onSaveLink, onLo
         <nav className="db__nav glass" aria-label="Dashboard">
           <p className="db__brand"><Mark size={22} /><span>{biz.name}</span></p>
           {NAV.map((n) => (
-            <button key={n.id} type="button" aria-current={tab === n.id ? "page" : undefined} onClick={() => setTab(n.id)}>
+            <button key={n.id} type="button" aria-current={tab === n.id ? "page" : undefined} onClick={() => tab !== n.id && setTab(n.id)}>
               <n.icon size={20} strokeWidth={1.9} /><span>{n.label}</span>
             </button>
           ))}
