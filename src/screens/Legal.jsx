@@ -1,7 +1,7 @@
 // Put your support email between the quotes below when you have one. Until then the pages say how to get in touch another way.
 const SUPPORT_EMAIL = "";
-const TERMS_UPDATED = "29 November 2026";
-const PRIVACY_UPDATED = "19 December 2026";
+const TERMS_UPDATED = "23 December 2026";
+const PRIVACY_UPDATED = "23 December 2026";
 
 export default function Legal({ page }) {
   const contact = SUPPORT_EMAIL
@@ -31,7 +31,8 @@ export default function Legal({ page }) {
           <ul>
             <li>The star rating you choose and the time you chose it.</li>
             <li>If you rate 3 stars or below, the message you type. Please do not include personal details such as phone numbers or addresses in it.</li>
-            <li>We do not ask for your name or email, and we do not use advertising cookies or trackers.</li>
+            <li>Your name and email, only if you choose to add them. You can leave both blank and still send your rating or feedback.</li>
+            <li>We do not use advertising cookies or trackers.</li>
           </ul>
           <p><b>Payments:</b> payments are handled by Stripe. Card details go straight to Stripe and we never see or store them. We receive confirmation that a payment was made.</p>
 
@@ -39,6 +40,7 @@ export default function Legal({ page }) {
           <ul>
             <li>To run your account, show your dashboard and take payment. Basis: performing our contract with you.</li>
             <li>To pass customer feedback to the business it was meant for. Basis: our legitimate interests, and those of the business, in receiving feedback.</li>
+            <li>If you add your name or email, to show the business who the feedback is from and let it reply to you. Basis: legitimate interests. It is not permission to send you marketing.</li>
             <li>To keep the service secure and working. Basis: legitimate interests.</li>
           </ul>
 
@@ -81,6 +83,7 @@ export default function Legal({ page }) {
             <li>Follow Google's rules about reviews. You must not offer rewards for reviews, post fake reviews, or use the service to mislead people.</li>
             <li>Do not use the service for anything unlawful, to harass anyone, or to try to break or overload it.</li>
             <li>You are responsible for how you use the feedback you receive, including handling it lawfully.</li>
+            <li>If a customer gives their name or email, use it to reply to their feedback. Do not send them marketing unless they have separately agreed to it, and delete their details if they ask.</li>
           </ul>
 
           <h2>Availability</h2>

@@ -4,15 +4,18 @@ import { useRef, useState } from "react";
 import { Check } from "lucide-react";
 import "./rating.css";
 import { StarIcon } from "./bits.jsx";
+import Contact, { EMAIL_HELP, EMPTY, emailOk, tidyContact } from "./Contact.jsx";
 
 const WORDS = ["", "Bad", "Not great", "It was OK", "Good", "Excellent"];
 
-export default function RatingView({ name, googleLink, onSubmit, onRate, onDone, onGoogle, legal }) {
+export default function RatingView({ name, googleLink, onSubmit, onContact, onRate, onDone, onGoogle, legal }) {
   const [rating, setRating] = useState(0);
   const [message, setMessage] = useState("");
   const [stage, setStage] = useState("rate"); // rate | feedback | thanks-bad | thanks-good
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [who, setWho] = useState(EMPTY); // name and email, always optional
+  const [added, setAdded] = useState(false);
   const [ripple, setRipple] = useState(0);
   const busy = useRef(false);
   const dragging = useRef(false);
@@ -31,15 +34,18 @@ export default function RatingView({ name, googleLink, onSubmit, onRate, onDone,
     if (star && e.currentTarget.contains(star)) pick(Number(star.dataset.star));
   };
 
+  // The rating is saved here, before a happy customer is asked for anything else, so skipping the rest never loses it.
   const send = async (text) => {
     if (busy.current) return; // a double tap must not save two reviews
+    const contact = tidyContact(who);
+    if (!emailOk(contact.email)) return setError(EMAIL_HELP);
     busy.current = true;
     setSaving(true);
     setError("");
     try {
-      await onSubmit(rating, text);
+      await onSubmit(rating, text, contact);
       setStage(rating >= 4 ? "thanks-good" : "thanks-bad");
-      onDone?.(rating, text);
+      onDone?.(rating, text, contact);
     } catch {
       setError("That didn't send. Check your signal and try again.");
     } finally {
@@ -47,6 +53,30 @@ export default function RatingView({ name, googleLink, onSubmit, onRate, onDone,
       setSaving(false);
     }
   };
+
+  // A happy customer can add their name after the rating is already in
+  const addContact = async (e) => {
+    e.preventDefault();
+    if (busy.current) return;
+    const contact = tidyContact(who);
+    if (!contact.name && !contact.email) return setError("Add your name or email first.");
+    if (!emailOk(contact.email)) return setError(EMAIL_HELP);
+    busy.current = true;
+    setSaving(true);
+    setError("");
+    try {
+      await onContact?.(contact);
+      setAdded(true);
+      onDone?.(rating, "", contact);
+    } catch {
+      setError("That didn't send. Check your signal and try again.");
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
+  };
+
+  const hasGoogle = Boolean(googleLink || onGoogle);
 
   return (
     <div className="rv mist" data-stage={stage}>
@@ -111,13 +141,17 @@ export default function RatingView({ name, googleLink, onSubmit, onRate, onDone,
             <div className="rv__form">
               <textarea
                 className="input"
-                rows={5}
+                rows={4}
                 aria-label="What happened?"
                 placeholder="What happened?"
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
               />
-              <button type="button" className="link rv__back" onClick={() => setStage("rate")}>Change my rating</button>
+              <fieldset className="rv__reply">
+                <legend>Want a reply? <span>Optional</span></legend>
+                <Contact value={who} onChange={(v) => { setWho(v); setError(""); }} />
+              </fieldset>
+              <button type="button" className="link rv__back" onClick={() => { setError(""); setStage("rate"); }}>Change my rating</button>
             </div>
             <div className="rv__foot">
               {error && <p className="error" role="alert">{error}</p>}
@@ -138,6 +172,7 @@ export default function RatingView({ name, googleLink, onSubmit, onRate, onDone,
                 <dl>
                   <div><dt>Sent to</dt><dd>{name}</dd></div>
                   <div><dt>Your rating</dt><dd>{rating} out of 5</dd></div>
+                  {(who.name.trim() || who.email.trim()) && <div><dt>From</dt><dd>{who.name.trim() || who.email.trim()}</dd></div>}
                   <div><dt>Who sees it</dt><dd>Only the business</dd></div>
                 </dl>
               </div>
@@ -151,7 +186,7 @@ export default function RatingView({ name, googleLink, onSubmit, onRate, onDone,
               <div className="rv__card">
                 <span className="rv__tick"><Check size={28} strokeWidth={2.6} /></span>
                 <h1>Thanks so much</h1>
-                {googleLink || onGoogle ? (
+                {hasGoogle ? (
                   <>
                     <p>Mind sharing that on Google? It really helps {name}.</p>
                     {onGoogle ? (
@@ -162,6 +197,19 @@ export default function RatingView({ name, googleLink, onSubmit, onRate, onDone,
                   </>
                 ) : (
                   <p>{name} will see your rating.</p>
+                )}
+                {added ? (
+                  <p className="rv__added">Got it. {name} will know it was you.</p>
+                ) : (
+                  <form className="rv__sign" onSubmit={addContact} noValidate>
+                    <h2>Let them know it was you</h2>
+                    <p>Optional. Only {name} sees this.</p>
+                    <Contact value={who} onChange={(v) => { setWho(v); setError(""); }} />
+                    {error && <p className="error" role="alert">{error}</p>}
+                    <button type="submit" className={`btn btn--wide${hasGoogle ? " btn--soft" : ""}`} disabled={saving}>
+                      {saving ? <><span className="spin" /> Sending</> : "Send my details"}
+                    </button>
+                  </form>
                 )}
               </div>
             </div>

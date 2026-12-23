@@ -1,12 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import RatingView from "../ui/RatingView.jsx";
-import { fetchBizBySlug, insertReview } from "../lib/data.js";
+import { addReviewContact, fetchBizBySlug, insertReview, newId } from "../lib/data.js";
 import { Loading, Notice } from "./Shell.jsx";
 
 // What a customer sees after tapping the stand: /?biz=<slug>
 export default function Customer({ slug }) {
   const [biz, setBiz] = useState(undefined); // undefined = loading, null = not found, false = no connection
   const [attempt, setAttempt] = useState(0);
+  const reviewId = useRef(newId()); // made here, so a retry on bad signal can't save the same review twice
 
   useEffect(() => {
     let live = true;
@@ -36,7 +37,8 @@ export default function Customer({ slug }) {
       <RatingView
         name={biz.name}
         googleLink={/^https?:\/\//i.test(biz.google_review_link || "") ? biz.google_review_link : ""}
-        onSubmit={(rating, message) => insertReview(biz.id, slug, rating, message)}
+        onSubmit={(rating, message, contact) => insertReview(biz.id, slug, { id: reviewId.current, rating, message, contact })}
+        onContact={(contact) => addReviewContact(reviewId.current, contact)}
         legal={<p className="rv__legal"><a href="/terms">Terms</a><a href="/privacy">Privacy</a></p>}
       />
     </div>

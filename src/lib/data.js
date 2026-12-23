@@ -40,12 +40,30 @@ export async function fetchReviews(businessId) {
   }
 }
 
-export async function insertReview(businessId, slug, rating, message) {
-  const { error } = await supabase.from("reviews").insert({ business_id: businessId, rating, message });
-  if (error) throw error;
+// A random id. The fallback is for older phones without crypto.randomUUID.
+export function newId() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 15) | 64;
+  b[8] = (b[8] & 63) | 128;
+  return [...b].map((x) => x.toString(16).padStart(2, "0")).join("").replace(/^(.{8})(.{4})(.{4})(.{4})/, "$1-$2-$3-$4-");
+}
+
+export async function insertReview(businessId, slug, { id, rating, message, contact }) {
+  const { error } = await supabase.from("reviews").insert({
+    id, business_id: businessId, rating, message, customer_name: contact.name, customer_email: contact.email,
+  });
+  // 23505 means this review was saved on an earlier try, but the phone lost signal before hearing back
+  if (error && error.code !== "23505") throw error;
   const { error: rpcError } = await supabase.rpc("increment_review_count", { p_slug: slug });
   // The review itself is already saved here, so a counter problem must not make the customer send it twice
   if (rpcError) console.error("Review saved, but the counter did not update:", rpcError.message);
+}
+
+// Adds a name and email to a rating that is already saved. The database allows this once, within an hour.
+export async function addReviewContact(id, { name, email }) {
+  const { error } = await supabase.rpc("add_review_contact", { p_id: id, p_name: name, p_email: email });
+  if (error) throw error;
 }
 
 async function makeUniqueSlug(name) {

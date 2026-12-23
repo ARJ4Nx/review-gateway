@@ -52,6 +52,10 @@
 .db__list li + li { border-top: 1px solid var(--line); }
 .db__list li > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .db__list time { font-size: 13px; color: var(--ink-3); white-space: nowrap; }
+.db__list .db__who { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; margin-top: 4px; font-size: 15px; color: var(--ink-2); }
+.db__who b { font-weight: 560; color: var(--ink); }
+.db__who a { padding: 10px 0; }
+.db__note { margin: 12px 4px 0; font-size: 14px; line-height: 1.45; color: var(--ink-2); }
 .db__list p { margin-top: 8px; max-width: 65ch; font-size: 16px; line-height: 1.45; overflow-wrap: anywhere; white-space: pre-line; }
 .db__quiet { padding: 16px 0 4px; color: var(--ink-2); }
 

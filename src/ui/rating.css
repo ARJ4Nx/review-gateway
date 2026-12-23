@@ -25,7 +25,18 @@
 .rv__foot .btn { min-height: 56px; font-size: 17px; }
 .rv__form { flex: 1; display: flex; flex-direction: column; align-items: flex-start; padding: 28px 0 24px; }
 .rv__form .input { border-radius: 20px; padding: 18px; font-size: 17px; resize: none; }
-.rv__back { margin-top: 16px; min-height: 44px; font-size: 15px; color: var(--ink-2); }
+.rv__reply { width: 100%; min-width: 0; margin: 18px 0 0; padding: 0; border: 0; }
+.rv__reply legend { padding: 0; font-size: 17px; font-weight: 540; }
+.rv__reply legend span { margin-left: 6px; font-size: 14px; font-weight: 440; color: var(--ink-2); }
+.rv__who { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 10px; width: 100%; margin-top: 10px; text-align: left; }
+.rv__who .field > span { margin-bottom: 5px; }
+.rv__who .input, .rv__form .rv__who .input { height: 48px; padding: 10px 14px; border-radius: 14px; font-size: 16px; }
+.rv__sign { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
+.rv__sign h2 { font-size: 18px; }
+.rv__card .rv__sign p { margin-top: 4px; font-size: 15px; }
+.rv__card .rv__sign .btn { margin-top: 14px; min-height: 48px; font-size: 16px; }
+.rv__card .rv__added { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--ink); }
+.rv__back { margin-top: 8px; min-height: 44px; font-size: 15px; color: var(--ink-2); }
 
 /* Rings that spread from the star you picked */
 .rv__water { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
@@ -63,4 +74,12 @@
   .rv__head h1 { font-size: 28px; }
   .rv__head p { margin-top: 6px; font-size: 16px; }
   .rv__word { margin-top: 6px; }
+}
+/* short phones: a smaller tick, so the whole card fits */
+@container (max-height: 700px) {
+  .rv__card { padding: 22px 24px 20px; }
+  .rv__tick { width: 44px; height: 44px; }
+  .rv__card h1 { margin-top: 12px; }
+  .rv__card .btn { margin-top: 18px; }
+  .rv__sign, .rv__card .rv__added { margin-top: 18px; padding-top: 16px; }
 }

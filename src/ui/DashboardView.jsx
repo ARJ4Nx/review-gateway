@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { LayoutGrid, MessageSquare, Settings, LogOut } from "lucide-react";
 import "./dashboard.css";
 import { CopyRow, Mark, Stars, StarIcon } from "./bits.jsx";
+import { emailOk } from "./Contact.jsx";
 import { BILLING_PORTAL, TIERS, limitFor } from "../lib/plans.js";
 
 const NAV = [
@@ -32,6 +33,12 @@ function ReviewList({ reviews }) {
         <li key={r.id}>
           <div><Stars value={r.rating} size={17} /><time dateTime={r.created_at}>{when(r.created_at)}</time></div>
           {r.message && <p>{r.message}</p>}
+          {(r.customer_name || r.customer_email) && (
+            <p className="db__who">
+              {r.customer_name && <b>{r.customer_name}</b>}
+              {r.customer_email && (emailOk(r.customer_email) ? <a href={`mailto:${r.customer_email}`}>{r.customer_email}</a> : r.customer_email)}
+            </p>
+          )}
         </li>
       ))}
     </ul>
@@ -161,6 +168,7 @@ function Reviews({ reviews, filter, setFilter }) {
           <p className="db__quiet">{reviews.length ? "None here." : "No reviews yet. Share your customer link to start collecting feedback."}</p>
         )}
       </section>
+      {reviews.some((r) => r.customer_email) && <p className="db__note">Use a customer's email to reply to their review. Don't send them offers unless they've said yes to that.</p>}
     </>
   );
 }
