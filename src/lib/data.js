@@ -60,6 +60,12 @@ export async function insertReview(businessId, slug, { id, rating, message, cont
   if (rpcError) console.error("Review saved, but the counter did not update:", rpcError.message);
 }
 
+// Asks our server to check if the owner of Review Gateway should get an email about this shop.
+// Nobody waits for it, and a problem here never shows. The nightly job sends anything missed.
+export function noticeShop(slug) {
+  fetch("/api/notice", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug }), keepalive: true }).catch(() => {});
+}
+
 async function makeUniqueSlug(name) {
   const base = slugify(name) || "business";
   let slug = base;

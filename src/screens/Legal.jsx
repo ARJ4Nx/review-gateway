@@ -47,7 +47,7 @@ export default function Legal({ page }) {
           </ul>
 
           <h2>Who we share it with</h2>
-          <p>Only the companies that help us run the service: Supabase (database and login), Vercel (website hosting), Stripe (payments) and Resend (sends us an email when a visit is booked). Feedback is shown only to the business it is for. We do not sell personal data.</p>
+          <p>Only the companies that help us run the service: Supabase (database and login), Vercel (website hosting), Stripe (payments) and Resend (sends us an email when a shop signs up, books a visit or nears its free limit). Feedback is shown only to the business it is for. We do not sell personal data.</p>
 
           <h2>Where it is stored</h2>
           <p>Some of these providers may process data outside the UK. Where they do, they use approved safeguards for international transfers.</p>

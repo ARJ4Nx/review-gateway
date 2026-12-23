@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { supabase } from "../supabaseClient";
-import { createBusiness } from "../lib/data.js";
+import { createBusiness, noticeShop } from "../lib/data.js";
 import { readLogin } from "../lib/login.js";
 import { Panel } from "./Shell.jsx";
 
@@ -32,6 +32,7 @@ export default function Auth({ mode, setMode, onAuthed, openAccount }) {
         }
         if (!userId) throw new Error("Something went wrong creating your account. Try logging in instead.");
         const biz = await createBusiness(userId, name.trim());
+        noticeShop(biz.slug);
         onAuthed(biz.slug);
       } else {
         const { data, error: signInError } = await supabase.auth.signInWithPassword({ email: login, password });

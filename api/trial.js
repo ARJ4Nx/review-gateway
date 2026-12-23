@@ -5,6 +5,7 @@ import { allSlots, readPostcode, sayWhen } from "./_lib/slots.js";
 
 const HOUR = 3600000;
 const PER_HOUR = 8; // stops someone filling up the diary with junk
+const PER_DAY = 25;
 const PER_CONTACT = 2;
 const OPEN = ["booked", "requested"];
 const isId = (id) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id || "");
@@ -88,8 +89,9 @@ const post = handle("POST", async (req) => {
 
   const count = (q) => q.then(({ count: n, error }) => { if (error) throw error; return n; });
   const table = () => supabase.from("trial_bookings").select("id", { count: "exact", head: true });
-  if (await count(table().gte("created_at", new Date(Date.now() - HOUR).toISOString())) >= PER_HOUR) {
-    throw new HttpError(429, "We're getting a lot of bookings right now. Please try again in an hour.");
+  if (await count(table().gte("created_at", new Date(Date.now() - HOUR).toISOString())) >= PER_HOUR
+    || await count(table().gte("created_at", new Date(Date.now() - 24 * HOUR).toISOString())) >= PER_DAY) {
+    throw new HttpError(429, "We're getting a lot of bookings right now. Please try again later.");
   }
   if (await count(table().eq("contact", row.contact).in("status", OPEN).gte("slot_at", new Date().toISOString())) >= PER_CONTACT) {
     throw new HttpError(409, "You already have a visit booked.");

@@ -1,11 +1,12 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { HttpError, bearerToken, handle, supabase } from "./_lib/server.js";
 import { emailBooking } from "./_lib/alert.js";
+import { sendShopNotices } from "./_lib/notices.js";
 
 const sha = (s) => createHash("sha256").update(s).digest();
 
 // Runs once a day from vercel.json. Vercel sends the CRON_SECRET by itself.
-// Sends any booking alert that failed the first time, and deletes old bookings so we don't keep people's details for ever.
+// Sends any booking or shop email that was missed the first time, and deletes old bookings so we don't keep people's details for ever.
 // It never deletes shop accounts. Only the admin page does that.
 export default handle("GET", async (req) => {
   const secret = process.env.CRON_SECRET;
@@ -21,5 +22,7 @@ export default handle("GET", async (req) => {
 
   const { error: oldError } = await supabase.from("trial_bookings").delete().lt("slot_at", new Date(Date.now() - 90 * 86400000).toISOString());
   if (oldError) throw oldError;
+
+  await sendShopNotices();
   return { ok: true };
 });

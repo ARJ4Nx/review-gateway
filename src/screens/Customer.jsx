@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import RatingView from "../ui/RatingView.jsx";
-import { fetchBizBySlug, insertReview, newId } from "../lib/data.js";
+import { fetchBizBySlug, insertReview, newId, noticeShop } from "../lib/data.js";
+import { TIERS } from "../lib/plans.js";
 import { Loading, Notice } from "./Shell.jsx";
 
 // What a customer sees after tapping the stand: /?biz=<slug>
@@ -32,12 +33,19 @@ export default function Customer({ slug }) {
       </Notice>
     );
   }
+  const submit = async (rating, message, contact) => {
+    await insertReview(biz.id, slug, { id: reviewId.current, rating, message, contact });
+    // Only bother our server when a free shop is somewhere near its limit
+    const away = TIERS.free.limit - (biz.reviews_total || 0);
+    if ((biz.tier || "free") === "free" && away <= 10 && away > -10) noticeShop(slug);
+  };
+
   return (
     <div className="full">
       <RatingView
         name={biz.name}
         googleLink={/^https?:\/\//i.test(biz.google_review_link || "") ? biz.google_review_link : ""}
-        onSubmit={(rating, message, contact) => insertReview(biz.id, slug, { id: reviewId.current, rating, message, contact })}
+        onSubmit={submit}
         legal={<p className="rv__legal"><a href="/terms">Terms</a><a href="/privacy">Privacy</a></p>}
       />
     </div>
