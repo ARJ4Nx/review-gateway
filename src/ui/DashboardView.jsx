@@ -5,7 +5,7 @@ import "./dashboard.css";
 import { CopyRow, Mark, Stars, StarIcon } from "./bits.jsx";
 import LegalLinks from "./LegalLinks.jsx";
 import { emailOk } from "../lib/contact.js";
-import { BILLING_PORTAL, TIERS, limitFor } from "../lib/plans.js";
+import { BILLING_PORTAL, SUPPORT_EMAIL, TIERS, limitFor } from "../lib/plans.js";
 
 const NAV = [
   { id: "overview", label: "Overview", icon: LayoutGrid },
@@ -224,7 +224,7 @@ function SettingsTab({ biz, shareUrl, onSaveLink }) {
                   {current ? (
                     <span className="db__current">Current plan</span>
                   ) : id === "free" ? <span /> : onPaidPlan ? (
-                    <span className="db__contact">Contact support to change</span>
+                    <a className="db__contact" href={`mailto:${SUPPORT_EMAIL}`}>Email us to change</a>
                   ) : (
                     <a className="btn btn--small" href={`${t.link}?client_reference_id=${biz.id}`} target="_blank" rel="noreferrer">Upgrade<span className="sr"> to {t.name}</span></a>
                   )}
@@ -275,7 +275,7 @@ export default function DashboardView({ biz, reviews, shareUrl, onSaveLink, onLo
           {count >= limit && (
             <p className="db__limit">
               You've used {count} of {limit} reviews {tier.period === "lifetime" ? "on the free plan" : "this month"}. New ones are still being collected.{" "}
-              {onPaidPlan ? "To move to a bigger plan, contact support." : <button type="button" className="link" onClick={() => setTab("settings")}>Choose a plan</button>}
+              {onPaidPlan ? <>To move to a bigger plan, <a className="link" href={`mailto:${SUPPORT_EMAIL}`}>email us</a>.</> : <button type="button" className="link" onClick={() => setTab("settings")}>Choose a plan</button>}
               {!onPaidPlan && " to keep your stand. If you don't want one, we'll collect the stand."}
             </p>
           )}

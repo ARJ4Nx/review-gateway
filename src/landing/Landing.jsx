@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import "@fontsource-variable/mona-sans/wdth.css";
 import "./landing.css";
-import { TIERS } from "../lib/plans.js";
+import { SUPPORT_EMAIL, TIERS } from "../lib/plans.js";
 import { Mark } from "../ui/bits.jsx";
 import LegalLinks from "../ui/LegalLinks.jsx";
 import Offer from "../ui/Offer.jsx";
@@ -338,6 +338,7 @@ export default function Landing({ goLogin, goTrial }) {
             <p><Mark size={22} />Review Gateway</p>
             <nav aria-label="Footer">
               <button type="button" onClick={goLogin}>Log in</button>
+              <a href={`mailto:${SUPPORT_EMAIL}`}>Contact</a>
               <LegalLinks />
             </nav>
             <small>© 2026 Review Gateway. Google is a trademark of Google LLC. Review Gateway is not part of Google or endorsed by it.</small>

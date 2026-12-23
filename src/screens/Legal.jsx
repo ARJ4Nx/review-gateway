@@ -1,17 +1,14 @@
 import { useEffect } from "react";
 import { OFFER_TOTAL, STAND_PRICE } from "../lib/offer.js";
 import LegalLinks from "../ui/LegalLinks.jsx";
+import { SUPPORT_EMAIL } from "../lib/plans.js";
 
-// Put your support email between the quotes below when you have one. Until then the pages say how to get in touch another way.
-const SUPPORT_EMAIL = "";
 const TERMS_UPDATED = "23 December 2026";
 const PRIVACY_UPDATED = "23 December 2026";
 const COOKIES_UPDATED = "23 December 2026";
 
 export default function Legal({ page }) {
-  const contact = SUPPORT_EMAIL
-    ? `email us at ${SUPPORT_EMAIL}`
-    : "use the contact details on your Stripe receipt or invoice, or get in touch through the business that gave you the link";
+  const contact = <>email us at <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></>;
 
   // Links like /terms#stand go straight to that part
   useEffect(() => {
@@ -59,7 +56,7 @@ export default function Legal({ page }) {
           </ul>
 
           <h2>Who we share it with</h2>
-          <p>Only the companies that help us run the service: Supabase (database and login), Vercel (website hosting), Stripe (payments) and Resend (sends us an email when a shop signs up, books a visit or nears its free limit). Feedback is shown only to the business it is for. We do not sell personal data.</p>
+          <p>Only the companies that help us run the service: Supabase (database and login), Vercel (website hosting), Stripe (payments), Resend (sends us an email when a shop signs up, books a visit or nears its free limit), and Cloudflare and Google (deliver and store the emails you send us). Feedback is shown only to the business it is for. We do not sell personal data.</p>
 
           <h2>Where it is stored</h2>
           <p>Some of these providers may process data outside the UK. Where they do, they use approved safeguards for international transfers.</p>
