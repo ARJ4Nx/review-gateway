@@ -1,12 +1,24 @@
+import { useEffect } from "react";
+import { OFFER_TOTAL, STAND_PRICE } from "../lib/offer.js";
+import LegalLinks from "../ui/LegalLinks.jsx";
+
 // Put your support email between the quotes below when you have one. Until then the pages say how to get in touch another way.
 const SUPPORT_EMAIL = "";
 const TERMS_UPDATED = "23 December 2026";
 const PRIVACY_UPDATED = "23 December 2026";
+const COOKIES_UPDATED = "23 December 2026";
 
 export default function Legal({ page }) {
   const contact = SUPPORT_EMAIL
     ? `email us at ${SUPPORT_EMAIL}`
     : "use the contact details on your Stripe receipt or invoice, or get in touch through the business that gave you the link";
+
+  // Links like /terms#stand go straight to that part
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    const wait = id && setTimeout(() => document.getElementById(id)?.scrollIntoView(), 60);
+    return () => clearTimeout(wait);
+  }, [page]);
 
   return (
     <div className="legal mist">
@@ -32,9 +44,9 @@ export default function Legal({ page }) {
             <li>The star rating you choose and the time you chose it.</li>
             <li>If you rate 3 stars or below, the message you type. Please do not include personal details such as phone numbers or addresses in it.</li>
             <li>Your name and email, only if you choose to add them. You can leave both blank and still send your rating or feedback.</li>
-            <li>We do not use advertising cookies or trackers.</li>
+            <li>We do not use advertising cookies or trackers. See our <a href="/cookies">Cookies Policy</a>.</li>
           </ul>
-          <p><b>Shops booking a free trial visit:</b> your shop's name and address, your name, your phone number or email, and the time you pick.</p>
+          <p><b>Shops booking a free trial visit:</b> your shop's name and address, your name, your phone number or email, the time you pick, and when you agreed to the stand rules.</p>
           <p><b>Payments:</b> payments are handled by Stripe. Card details go straight to Stripe and we never see or store them. We receive confirmation that a payment was made.</p>
 
           <h2>Why we use it, and our legal basis</h2>
@@ -58,6 +70,41 @@ export default function Legal({ page }) {
           <h2>Your rights</h2>
           <p>You can ask to see, correct or delete your personal data, to restrict or object to how we use it, or to receive a copy. To do this, {contact}. If you are not happy with how we handle your data you can complain to the Information Commissioner's Office at ico.org.uk.</p>
         </div>
+      ) : page === "cookies" ? (
+        <div>
+          <h1>Cookies Policy</h1>
+          <p className="legal__date">Last updated {COOKIES_UPDATED}</p>
+
+          <h2>The short version</h2>
+          <p>We don't set any cookies. We don't track you, show adverts, or use analytics. That's why you don't see a cookie pop-up here.</p>
+
+          <h2>What we store on your device</h2>
+          <p>If you log in to a shop account, your browser saves a login key in its local storage. It keeps you logged in, and it is removed when you log out. The site can't keep you logged in without it, so it doesn't need your permission.</p>
+          <p>If you are a customer leaving a rating, or just looking around, we save nothing on your device.</p>
+
+          <h2>Other websites</h2>
+          <p>Some buttons take you to other websites, such as Google to leave a review or Stripe to pay. They may use their own cookies, and their own policies cover that.</p>
+
+          <h2>Clearing it</h2>
+          <p>Log out, or clear this site's data in your browser settings. If we ever start using cookies that need your permission, we'll ask first and update this page.</p>
+        </div>
+      ) : page === "copyright" ? (
+        <div>
+          <h1>Copyright</h1>
+          <p className="legal__date">© 2026 Review Gateway. All rights reserved.</p>
+
+          <h2>Our work</h2>
+          <p>The design, words, pictures and code we made for this website belong to Review Gateway. Please don't copy or resell them without asking us first. Open source software used on the site belongs to its own makers, under their own licences.</p>
+
+          <h2>Other people's names</h2>
+          <p>Google is a trademark of Google LLC. Review Gateway is not part of Google or endorsed by it. Shop names and logos belong to the shops that use them.</p>
+
+          <h2>Reviews and feedback</h2>
+          <p>What a customer writes stays theirs. By sending it, they let us store it and show it to the shop it is for.</p>
+
+          <h2>Seen something of yours?</h2>
+          <p>If you think something here uses your work without permission, tell us and we'll look into it. To do this, {contact}.</p>
+        </div>
       ) : (
         <div>
           <h1>Terms of Service</h1>
@@ -70,6 +117,16 @@ export default function Legal({ page }) {
           <ul>
             <li>Give accurate details and keep your password safe. You are responsible for what happens on your account.</li>
             <li>You must be allowed to enter a contract for your business.</li>
+          </ul>
+
+          <h2 id="stand">Your stand</h2>
+          <ul>
+            <li>The stand is on loan while you use your 30 free reviews. It costs nothing to try, and it still belongs to us.</li>
+            <li>When your 30 free reviews are used, you can pick a paid plan or give the stand back. If you want to stop sooner, you can give it back then.</li>
+            <li>If you give it back, we'll arrange a time to collect it. There is no charge.</li>
+            <li>The first {OFFER_TOTAL} shops on a paid plan keep their stand for free. It becomes yours when your first payment goes through, and you keep it even if you cancel later.</li>
+            <li>After those {OFFER_TOTAL} places have gone, keeping the stand costs {STAND_PRICE}, paid once. We'll tell you before you pay for a plan.</li>
+            <li>Please look after the stand while it is on loan, and don't change or rewrite the link on it.</li>
           </ul>
 
           <h2>Plans and payment</h2>
@@ -98,9 +155,10 @@ export default function Legal({ page }) {
           <p>You can stop using the service at any time. We may suspend or close an account that breaks these terms.</p>
 
           <h2>General</h2>
-          <p>These terms are governed by the law of England and Wales, and the courts of England and Wales have jurisdiction. We may update these terms, and the date at the top will change when we do. Questions: {contact}. See also our <a href="/privacy">Privacy Policy</a>.</p>
+          <p>These terms are governed by the law of England and Wales, and the courts of England and Wales have jurisdiction. We may update these terms, and the date at the top will change when we do. Questions: {contact}. See also our <a href="/privacy">Privacy Policy</a> and <a href="/cookies">Cookies Policy</a>.</p>
         </div>
       )}
+        <nav className="legal__nav" aria-label="Policies"><LegalLinks /></nav>
       </main>
     </div>
   );

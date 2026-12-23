@@ -1,0 +1,5 @@
+/* The "first 100 shops" offer, on the home page and the trial page */
+.offer { padding: 14px 16px; border-radius: 18px; background: var(--mint); color: #0d4425; font-size: 15px; line-height: 1.4; text-align: left; }
+.offer i { display: block; height: 8px; margin-top: 10px; border-radius: 4px; background: rgb(255 255 255 / 0.7); overflow: hidden; }
+.offer i b { display: block; height: 100%; background: #0d4425; transform-origin: left; }
+.offer .offer__count { margin-top: 6px; font-size: 14px; }

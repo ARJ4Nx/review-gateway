@@ -46,7 +46,7 @@ export default function Customer({ slug }) {
         name={biz.name}
         googleLink={/^https?:\/\//i.test(biz.google_review_link || "") ? biz.google_review_link : ""}
         onSubmit={submit}
-        legal={<p className="rv__legal"><a href="/terms">Terms</a><a href="/privacy">Privacy</a></p>}
+        legal={<p className="rv__legal"><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/cookies">Cookies</a></p>}
       />
     </div>
   );

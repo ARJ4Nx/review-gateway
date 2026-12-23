@@ -28,6 +28,8 @@
 .legal p { margin-bottom: 10px; }
 .legal ul { margin: 0 0 12px; padding-left: 20px; }
 .legal li { margin-bottom: 6px; }
+.legal__nav { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 48px; font-size: 15px; }
+.legal__nav a { padding: 10px 0; }
 .legal__date { color: var(--ink-2); }
 
 .admin { min-height: 100dvh; padding: 40px 16px 80px; }

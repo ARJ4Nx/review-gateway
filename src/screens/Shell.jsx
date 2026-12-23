@@ -1,4 +1,5 @@
 import { Mark } from "../ui/bits.jsx";
+import LegalLinks from "../ui/LegalLinks.jsx";
 
 // Centred panel used by log in, sign up and first login
 export function Panel({ title, children, ...rest }) {
@@ -9,7 +10,7 @@ export function Panel({ title, children, ...rest }) {
         <h1>{title}</h1>
         {children}
       </main>
-      <p className="shell__legal"><a href="/terms">Terms</a><a href="/privacy">Privacy</a></p>
+      <p className="shell__legal"><LegalLinks /></p>
     </div>
   );
 }

@@ -55,7 +55,7 @@ export default function Claim({ user, onClaimed, onLogout, onNeedLogin }) {
         {error && <p className="error" role="alert">{error}</p>}
         <button type="submit" className="btn btn--wide" disabled={busy}>{busy && <span className="spin" />}Save and open my dashboard</button>
         <p className="form__small">
-          By continuing you agree to our <a href="/terms">Terms</a> and <a href="/privacy">Privacy Policy</a>.
+          By continuing you agree to our <a href="/terms">Terms</a> and <a href="/privacy">Privacy Policy</a>. Your stand is <a href="/terms#stand" target="_blank">on loan</a> until you pick a paid plan.
         </p>
       </form>
       <p className="form__swap"><button type="button" className="link" onClick={onLogout}>Log out</button></p>

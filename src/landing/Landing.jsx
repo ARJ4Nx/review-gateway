@@ -4,6 +4,9 @@ import "@fontsource-variable/mona-sans/wdth.css";
 import "./landing.css";
 import { TIERS } from "../lib/plans.js";
 import { Mark } from "../ui/bits.jsx";
+import LegalLinks from "../ui/LegalLinks.jsx";
+import Offer from "../ui/Offer.jsx";
+import { fetchOffer } from "../lib/offer.js";
 import PhoneScreen from "./PhoneScreen.jsx";
 import whiteFace from "./stand-white.webp";
 import blackFace from "./stand-black.webp";
@@ -15,6 +18,7 @@ const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const QUESTIONS = [
   ["Do my customers need an app?", "No. The page opens in their normal browser. They don't make an account, and giving their name is optional."],
   ["Who sets it up?", "We do. Book a free trial, and we'll bring your stand and set it up with you in about 5 minutes. We visit shops in Rochester, Strood, Chatham and Gillingham. If you're somewhere else, you can still ask."],
+  ["Do I keep the stand?", "It's on loan while you use your 30 free reviews. Pick a paid plan and it's yours to keep, free for the first 100 shops. If you don't want one, we collect it and you pay nothing."],
   ["Which phones can tap the stand?", "iPhone XS, XR and newer, and most Android phones with NFC switched on. For anyone else, you get a link to the same page that you can text or email."],
   ["What happens when someone gives a low rating?", "At 3 stars or below we ask what went wrong, and the answer goes to your dashboard. They can still post a review anywhere they like."],
   ["What happens at 4 or 5 stars?", "The rating is saved and they see a button to your Google review page. They choose whether to press it."],
@@ -32,6 +36,8 @@ const hasWebGL = () => {
 
 function Pricing({ goTrial, onChange }) {
   const [pos, setPos] = useState(38);
+  const [offer, setOffer] = useState(null);
+  useEffect(() => { fetchOffer().then(setOffer, () => {}); }, []);
   // The slider moves slowly at small numbers and faster at big ones
   const count = Math.max(10, Math.round((1000 * (pos / 100) ** 1.8) / 10) * 10);
   const id = count <= 100 ? "starter" : count <= 300 ? "growth" : "pro";
@@ -51,6 +57,7 @@ function Pricing({ goTrial, onChange }) {
           <p className="price__sum" key={id}>£{plan.amount}<span>a month</span></p>
           <p className="price__note">Up to {plan.limit.toLocaleString("en-GB")} reviews a month.</p>
           <button type="button" className="btn btn--wide" onClick={goTrial}>Start with 30 free</button>
+          <Offer offer={offer} />
         </div>
         <ul className="price__all">
           {Object.entries(TIERS).map(([k, t]) => (
@@ -331,10 +338,9 @@ export default function Landing({ goLogin, goTrial }) {
             <p><Mark size={22} />Review Gateway</p>
             <nav aria-label="Footer">
               <button type="button" onClick={goLogin}>Log in</button>
-              <a href="/terms">Terms</a>
-              <a href="/privacy">Privacy</a>
+              <LegalLinks />
             </nav>
-            <small>Google is a trademark of Google LLC. Review Gateway is not part of Google or endorsed by it.</small>
+            <small>© 2026 Review Gateway. Google is a trademark of Google LLC. Review Gateway is not part of Google or endorsed by it.</small>
           </footer>
         </section>
       </main>

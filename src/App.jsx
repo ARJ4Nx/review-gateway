@@ -17,7 +17,7 @@ const Dashboard = lazy(() => import("./screens/Dashboard.jsx"));
 upgradeOldLink();
 
 const NEEDS_ACCOUNT = ["login", "setup", "admin", "dashboard"];
-const TITLES = { home: "Review Gateway", login: "Log in", setup: "Set up your account", admin: "Shop accounts", dashboard: "Dashboard", trial: "Book a free trial", terms: "Terms of Service", privacy: "Privacy Policy", missing: "Page not found" };
+const TITLES = { home: "Review Gateway", login: "Log in", setup: "Set up your account", admin: "Shop accounts", dashboard: "Dashboard", trial: "Book a free trial", terms: "Terms of Service", privacy: "Privacy Policy", cookies: "Cookies Policy", copyright: "Copyright", missing: "Page not found" };
 
 export default function App() {
   const [route, setRoute] = useState(readRoute);
@@ -95,7 +95,7 @@ export default function App() {
     <Suspense fallback={<Loading />}>
       {page === "home" && <Landing goLogin={() => go("/login")} goTrial={() => go("/trial")} />}
       {page === "trial" && <Trial />}
-      {(page === "terms" || page === "privacy") && <Legal page={page} />}
+      {["terms", "privacy", "cookies", "copyright"].includes(page) && <Legal page={page} />}
       {page === "login" && <Auth openAccount={openAccount} />}
       {page === "setup" && <Claim user={account.user} onClaimed={openAccount} onLogout={logOut} onNeedLogin={() => setAccount(null)} />}
       {page === "admin" && <Admin onLogout={logOut} />}

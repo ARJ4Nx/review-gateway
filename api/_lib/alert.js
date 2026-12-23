@@ -51,7 +51,7 @@ export async function emailBooking(b, kind = b.status) {
     once: `trial-${kind}/${b.id}`,
     title: TITLES[kind],
     subject: `${b.shop_name}, ${when}`,
-    rows: [["When", when], ["Shop", b.shop_name], ["Name", b.contact_name], ["Contact", b.contact], ["Address", where]],
+    rows: [["When", when], ["Shop", b.shop_name], ["Name", b.contact_name], ["Contact", b.contact], ["Address", where], ...(b.agreed_at ? [["Stand", "Agreed to give it back if they don't pick a plan"]] : [])],
     note: kind === "requested" ? "This is not booked yet. Accept or decline it on your admin page, then let them know." : "",
     links: [...(kind === "booked" ? [["Add to Google Calendar", calendar]] : []), ["See all bookings", `${SITE_URL}/admin`]],
     replyTo: b.contact,

@@ -11,6 +11,8 @@ const PAGES = {
   "/trial": "trial",
   "/terms": "terms",
   "/privacy": "privacy",
+  "/cookies": "cookies",
+  "/copyright": "copyright",
 };
 
 const tidy = (path) => path.toLowerCase().replace(/\/+$/, "") || "/";

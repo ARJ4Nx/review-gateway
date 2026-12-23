@@ -1,6 +1,7 @@
 // The public "Book a free trial" page: shows free times, takes bookings, and lets a shop see or cancel its own.
 import { HttpError, SITE_URL, handle, readBody, supabase } from "./_lib/server.js";
 import { emailBooking } from "./_lib/alert.js";
+import { readOffer } from "../src/lib/offer.js";
 import { allSlots, readPostcode, sayWhen } from "./_lib/slots.js";
 
 const HOUR = 3600000;
@@ -23,6 +24,13 @@ async function freeDays() {
     days.get(s.date).push(s.at);
   }
   return [...days].map(([date, times]) => ({ date, times }));
+}
+
+// How many shops are on a paid plan, for the "first 100 shops" offer
+async function offer() {
+  const { count, error } = await supabase.from("businesses").select("id", { count: "exact", head: true }).in("tier", ["starter", "growth", "pro"]);
+  if (error) throw error;
+  return readOffer(count);
 }
 
 // The booking's random id works like a key: only the person who booked has it
@@ -53,7 +61,9 @@ function readContact(value) {
 }
 
 const get = handle("GET", async (req) => {
-  const id = new URL(req.url, SITE_URL).searchParams.get("id");
+  const params = new URL(req.url, SITE_URL).searchParams;
+  if (params.has("offer")) return { offer: await offer() };
+  const id = params.get("id");
   return id ? { booking: shown(await findBooking(id)) } : { days: await freeDays() };
 });
 
@@ -78,6 +88,8 @@ const post = handle("POST", async (req) => {
     contact_name: text(body.name, 80, "Add your name."),
     contact: readContact(body.contact),
   };
+  if (body.agree !== true) throw new HttpError(400, "Tick the box about the stand first.");
+  row.agreed_at = new Date().toISOString();
   const area = readPostcode(body.postcode);
   if (!area) throw new HttpError(400, "That postcode doesn't look right.");
   row.status = area.covered ? "booked" : "requested"; // a request does not hold the time until it is accepted

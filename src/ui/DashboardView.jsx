@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { LayoutGrid, MessageSquare, Settings, LogOut } from "lucide-react";
 import "./dashboard.css";
 import { CopyRow, Mark, Stars, StarIcon } from "./bits.jsx";
+import LegalLinks from "./LegalLinks.jsx";
 import { emailOk } from "../lib/contact.js";
 import { BILLING_PORTAL, TIERS, limitFor } from "../lib/plans.js";
 
@@ -240,7 +241,7 @@ function SettingsTab({ biz, shareUrl, onSaveLink }) {
             </p>
           )}
         </section>
-        <p className="db__legal"><a href="/terms">Terms</a><a href="/privacy">Privacy</a></p>
+        <p className="db__legal"><LegalLinks /></p>
       </div>
     </>
   );
@@ -275,6 +276,7 @@ export default function DashboardView({ biz, reviews, shareUrl, onSaveLink, onLo
             <p className="db__limit">
               You've used {count} of {limit} reviews {tier.period === "lifetime" ? "on the free plan" : "this month"}. New ones are still being collected.{" "}
               {onPaidPlan ? "To move to a bigger plan, contact support." : <button type="button" className="link" onClick={() => setTab("settings")}>Choose a plan</button>}
+              {!onPaidPlan && " to keep your stand. If you don't want one, we'll collect the stand."}
             </p>
           )}
           {tab === "overview" && <Overview biz={biz} reviews={reviews} shareUrl={shareUrl} setTab={setTab} />}

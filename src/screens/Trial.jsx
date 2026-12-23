@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CalendarPlus, Check } from "lucide-react";
 import "./trial.css";
 import { Panel } from "./Shell.jsx";
+import Offer from "../ui/Offer.jsx";
+import { STAND_PRICE, fetchOffer } from "../lib/offer.js";
 
 const STEPS = ["shop", "where", "when", "name", "contact"];
 const FEW = 6; // days shown before "More days"
@@ -64,6 +66,7 @@ function Booked({ booking, onChange }) {
       {!booking.past && (
         <>
           <p className="form__lead">{asked ? "You're outside our usual area, so this isn't booked yet. We'll contact you to say if we can make it." : "We'll bring your stand and set it up with you. It takes about 5 minutes."}</p>
+          <p className="form__lead">The stand is on loan while you try it. Pick a plan and you keep it. If not, we'll collect it after your 30 free reviews.</p>
           {!asked && <a className="btn btn--wide trial__gap" href={`/api/trial?calendar=${booking.id}`}><CalendarPlus size={18} /> Add to my calendar</a>}
           {error && <p className="error" role="alert">{error}</p>}
           {asking ? (
@@ -83,7 +86,8 @@ function Booked({ booking, onChange }) {
 }
 
 export default function Trial() {
-  const [form, setForm] = useState({ shop: "", address: "", postcode: "", at: "", name: "", contact: "", website: "" });
+  const [form, setForm] = useState({ shop: "", address: "", postcode: "", at: "", name: "", contact: "", website: "", agree: false });
+  const [offer, setOffer] = useState(null);
   const [step, setStep] = useState(0);
   const [days, setDays] = useState(null);
   const [day, setDay] = useState("");
@@ -110,6 +114,8 @@ export default function Trial() {
     else call(`?id=${encodeURIComponent(bookingId)}`).then((r) => setBooking(r.booking), (e) => setError(e.message));
   }, [bookingId, loadDays]);
 
+  useEffect(() => { if (!bookingId) fetchOffer().then(setOffer, () => {}); }, [bookingId]);
+
   // On a small phone the times can be below the screen, so bring them up when a day is picked
   useEffect(() => { if (day) timesBox.current?.scrollIntoView({ block: "center" }); }, [day]);
 
@@ -128,6 +134,7 @@ export default function Trial() {
       if (!/^[A-Z]{1,2}\d[A-Z\d]?\d[A-Z]{2}$/.test(plain(form.postcode))) return setError("That postcode doesn't look right.");
     }
     if (at === "when" && !form.at) return setError("Pick a day and time.");
+    if (at === "contact" && !form.agree) return setError("Tick the box about the stand first.");
     if (step < STEPS.length - 1) return go(step + 1);
 
     setBusy(true);
@@ -172,7 +179,9 @@ export default function Trial() {
               <li><Check size={18} strokeWidth={2.6} />A stand set up with your shop's name</li>
               <li><Check size={18} strokeWidth={2.6} />30 reviews free, no card details needed</li>
               <li><Check size={18} strokeWidth={2.6} />We bring it to you, and it takes 5 minutes</li>
+              <li><Check size={18} strokeWidth={2.6} />{offer && !offer.open ? `The stand is free to try, and ${STAND_PRICE} to keep if you pick a plan` : "The stand is free to try, and yours to keep if you pick a plan"}</li>
             </ul>
+            <Offer offer={offer} />
             <label className="field"><span>Your shop's name</span>
               <input ref={box} className="input" name="organization" autoComplete="organization" maxLength={80} enterKeyHint="next" value={form.shop} onChange={set("shop")} />
             </label>
@@ -221,13 +230,14 @@ export default function Trial() {
               <input ref={box} className="input" name="contact" autoComplete="tel" autoCapitalize="none" spellCheck={false} maxLength={254} enterKeyHint="done" value={form.contact} onChange={set("contact")} />
             </label>
             <p className="trial__note">{outside ? "You'd like" : "Your visit"}: <b>{fullDay(form.at)}, {timeName(form.at)}</b></p>
+            <label className="form__check trial__agree"><input type="checkbox" name="agree" checked={form.agree} onChange={(e) => { setForm({ ...form, agree: e.target.checked }); setError(""); }} /><span>I understand the stand is on loan. If I don't pick a paid plan after my 30 free reviews, I'll give it back.</span></label>
           </>
         )}
         <label className="trial__trap" aria-hidden="true">Website<input tabIndex={-1} autoComplete="off" name="website" value={form.website} onChange={set("website")} /></label>
         {error && <p className="error" role="alert">{error}</p>}
         <button type="submit" className="btn btn--wide" disabled={busy || (at === "when" && !days?.length)}>{busy ? <><span className="spin" /> {outside ? "Sending" : "Booking"}</> : at === "contact" ? (outside ? "Send my request" : "Book my visit") : "Next"}</button>
         {step > 0 && <button type="button" className="link trial__back" onClick={() => go(step - 1)}>Back</button>}
-        {at === "contact" && <p className="form__small">We only use your details to arrange this visit. See our <a href="/privacy">Privacy Policy</a>.</p>}
+        {at === "contact" && <p className="form__small">We only use your details to arrange this visit. Read the <a href="/terms#stand" target="_blank">stand rules</a> and <a href="/privacy" target="_blank">Privacy Policy</a>.</p>}
       </form>
     </Panel>
   );
