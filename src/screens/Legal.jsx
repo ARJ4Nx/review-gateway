@@ -23,7 +23,7 @@ export default function Legal({ page }) {
           <h2>What we collect</h2>
           <p><b>Business account holders:</b></p>
           <ul>
-            <li>Your email address and password (passwords are stored hashed, so we cannot read them).</li>
+            <li>Your email address or phone number, and your password (passwords are stored hashed, so we cannot read them).</li>
             <li>Your business name and Google review link.</li>
             <li>Your plan, and how many reviews you have collected.</li>
           </ul>

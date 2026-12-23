@@ -1,6 +1,8 @@
 // Shared helpers for the server functions.
 // Files in a folder starting with "_" are not turned into public URLs by Vercel.
+import { randomInt } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
+import { readLogin } from "../../src/lib/login.js";
 
 export const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -9,11 +11,16 @@ export const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPAB
 // The live address that goes on the NFC cards. Keep it the same as SITE_URL in src/lib/plans.js.
 export const SITE_URL = "https://reviewgateway.co.uk";
 
-// Every pre-made account starts with this password, and the owner must change it at first login.
-export const TEMP_PASSWORD = process.env.TEMP_PASSWORD || "password";
-
-// Accounts nobody has claimed are deleted once they are older than this.
-export const UNCLAIMED_HOURS = 24;
+// Every pre-made account gets its own temporary password that is easy to read out, like maple-tiger-482.
+// The owner must change it at first login.
+const WORDS = (
+  "apple amber anchor badger bamboo basket beacon berry bridge butter candle canyon carrot castle cherry clover " +
+  "cobalt comet copper coral cotton dolphin dragon eagle ember falcon feather forest garden ginger harbour hazel " +
+  "island jacket jungle ladder lantern lemon maple marble meadow mango melon ocean olive orange otter panda " +
+  "pepper pillow planet pocket puffin rabbit ribbon river rocket saddle silver spider summer sunset tiger tulip velvet walnut willow window"
+).split(" ");
+export const newTempPassword = () =>
+  `${WORDS[randomInt(WORDS.length)]}-${WORDS[randomInt(WORDS.length)]}-${randomInt(100, 1000)}`;
 
 // An error that is safe to show to the person using the site
 export class HttpError extends Error {
@@ -72,11 +79,10 @@ export function readBody(req) {
   return body;
 }
 
-export function cleanEmail(value) {
-  const email = typeof value === "string" ? value.trim().toLowerCase() : "";
-  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    throw new HttpError(400, "Enter a real email address.");
-  }
+// An email or phone number, turned into the address our login system uses
+export function cleanLogin(value) {
+  const email = readLogin(value);
+  if (!email) throw new HttpError(400, "Enter a real email or phone number.");
   return email;
 }
 

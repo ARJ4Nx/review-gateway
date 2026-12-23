@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { supabase } from "../supabaseClient";
 import { callApi } from "../lib/data.js";
+import { readLogin, showLogin } from "../lib/login.js";
 import { Panel } from "./Shell.jsx";
 
 // First login on a pre-made account.
 // The owner cannot reach the dashboard until this is done. The server checks everything again.
 export default function Claim({ user, onClaimed, onLogout, onNeedLogin }) {
-  const [email, setEmail] = useState(user.email || "");
+  const [email, setEmail] = useState(showLogin(user.email));
   const [password, setPassword] = useState("");
   const [again, setAgain] = useState("");
   const [show, setShow] = useState(false);
@@ -17,6 +18,7 @@ export default function Claim({ user, onClaimed, onLogout, onNeedLogin }) {
     e.preventDefault();
     setError("");
     if (!email.trim() || !password || !again) return setError("Fill in all the boxes.");
+    if (!readLogin(email)) return setError("That email or phone number doesn't look right.");
     if (password.length < 10) return setError("Your password needs at least 10 characters.");
     if (password !== again) return setError("The two passwords don't match.");
     setBusy(true);
@@ -38,10 +40,10 @@ export default function Claim({ user, onClaimed, onLogout, onNeedLogin }) {
   const type = show ? "text" : "password";
   return (
     <Panel title="Make this account yours">
-      <p className="form__lead">Choose your own password and check your email. You'll log in with these from now on.</p>
+      <p className="form__lead">Choose your own password, and check your email or phone number. You'll log in with these from now on.</p>
       <form className="form" onSubmit={submit}>
-        <label className="field"><span>Your email</span>
-          <input className="input" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <label className="field"><span>Your email or phone number</span>
+          <input className="input" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
         <label className="field"><span>New password (at least 10 characters)</span>
           <input className="input" type={type} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />

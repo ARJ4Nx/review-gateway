@@ -1,14 +1,15 @@
 import {
   HttpError,
   SITE_URL,
-  TEMP_PASSWORD,
-  cleanEmail,
+  cleanLogin,
   handle,
   isEmailTaken,
+  newTempPassword,
   readBody,
   requireAdmin,
   supabase,
 } from "./_lib/server.js";
+import { showLogin } from "../src/lib/login.js";
 
 // Same rules as slugify in src/App.jsx
 const slugify = (s) =>
@@ -50,20 +51,20 @@ export default handle("POST", async (req) => {
   const body = readBody(req);
   const name = typeof body.name === "string" ? body.name.trim() : "";
   if (!name || name.length > 80) throw new HttpError(400, "Enter a business name (80 letters or fewer).");
-  const email = cleanEmail(body.email);
+  const email = cleanLogin(body.email);
+  const password = newTempPassword();
   const googleLink = cleanGoogleLink(body.googleLink);
 
   const { data, error } = await supabase.auth.admin.createUser({
     email,
-    password: TEMP_PASSWORD,
+    password,
     email_confirm: true, // no email is sent to the business
     app_metadata: {
       must_change_password: true,
       made_by_admin: true,
-      temp_created_at: new Date().toISOString(),
     },
   });
-  if (isEmailTaken(error)) throw new HttpError(409, "That email already has an account.");
+  if (isEmailTaken(error)) throw new HttpError(409, "That email or phone number already has an account.");
   if (error) throw error;
 
   let slug;
@@ -76,5 +77,5 @@ export default handle("POST", async (req) => {
     throw err;
   }
 
-  return { name, email, password: TEMP_PASSWORD, slug, link: `${SITE_URL}/?biz=${slug}` };
+  return { name, email: showLogin(email), password, slug, link: `${SITE_URL}/?biz=${slug}` };
 });

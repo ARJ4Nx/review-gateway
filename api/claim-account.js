@@ -1,13 +1,22 @@
+import { createClient } from "@supabase/supabase-js";
 import {
   HttpError,
-  TEMP_PASSWORD,
-  cleanEmail,
+  cleanLogin,
   handle,
   listAllUsers,
   readBody,
   requireUser,
   supabase,
 } from "./_lib/server.js";
+
+// Is this the password the account already has? Uses its own connection so the shared one stays logged out.
+async function isCurrentPassword(email, password) {
+  const once = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data } = await once.auth.signInWithPassword({ email, password });
+  return Boolean(data?.session);
+}
 
 export default handle("POST", async (req) => {
   const { user, token } = await requireUser(req);
@@ -16,17 +25,17 @@ export default handle("POST", async (req) => {
   }
 
   const body = readBody(req);
-  const email = cleanEmail(body.email);
+  const email = cleanLogin(body.email);
   const password = typeof body.password === "string" ? body.password : "";
   if (password.length < 10) throw new HttpError(400, "Your password needs at least 10 characters.");
   if (Buffer.byteLength(password) > 72) throw new HttpError(400, "That password is too long. Use 72 characters or fewer.");
-  if (password.trim().toLowerCase() === TEMP_PASSWORD.toLowerCase()) {
+  if (await isCurrentPassword(user.email, password)) {
     throw new HttpError(400, "Choose a different password from the temporary one.");
   }
 
   // Supabase only gives a vague error for this, so check first and explain it clearly
   if (email !== user.email && (await listAllUsers()).some((u) => u.id !== user.id && u.email === email)) {
-    throw new HttpError(409, "That email is already used by another account.");
+    throw new HttpError(409, "That email or phone number is already used by another account.");
   }
 
   // Supabase keeps the other app_metadata values and only changes the ones given here

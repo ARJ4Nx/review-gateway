@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { supabase } from "../supabaseClient";
 import { createBusiness } from "../lib/data.js";
+import { readLogin } from "../lib/login.js";
 import { Panel } from "./Shell.jsx";
 
 export default function Auth({ mode, setMode, onAuthed, openAccount }) {
@@ -15,15 +16,17 @@ export default function Auth({ mode, setMode, onAuthed, openAccount }) {
     e.preventDefault();
     setError("");
     if (!email.trim() || !password || (signup && !name.trim())) return setError("Fill in all the boxes.");
+    const login = readLogin(email);
+    if (!login) return setError("That email or phone number doesn't look right.");
     setBusy(true);
     try {
       if (signup) {
-        const { data, error: signUpError } = await supabase.auth.signUp({ email: email.trim(), password });
+        const { data, error: signUpError } = await supabase.auth.signUp({ email: login, password });
         if (signUpError) throw signUpError;
         let userId = data.user?.id;
 
         if (!data.session) {
-          const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+          const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({ email: login, password });
           if (signInError) throw new Error("Check your email to confirm your account, then log in.");
           userId = signInData.user.id;
         }
@@ -31,7 +34,7 @@ export default function Auth({ mode, setMode, onAuthed, openAccount }) {
         const biz = await createBusiness(userId, name.trim());
         onAuthed(biz.slug);
       } else {
-        const { data, error: signInError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+        const { data, error: signInError } = await supabase.auth.signInWithPassword({ email: login, password });
         if (signInError) throw signInError;
         const opened = await openAccount(data.user);
         if (!opened) throw new Error("No business found for this account.");
@@ -50,8 +53,8 @@ export default function Auth({ mode, setMode, onAuthed, openAccount }) {
             <input className="input" autoComplete="organization" value={name} onChange={(e) => setName(e.target.value)} />
           </label>
         )}
-        <label className="field"><span>Email</span>
-          <input className="input" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <label className="field"><span>Email or phone number</span>
+          <input className="input" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
         <label className="field"><span>Password</span>
           <input className="input" type="password" autoComplete={signup ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} />

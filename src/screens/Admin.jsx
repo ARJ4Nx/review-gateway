@@ -14,7 +14,7 @@ const STATUS = {
 const shortDate = (iso) =>
   iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "Never";
 
-function Row({ biz, onDeleted }) {
+function Row({ biz, onDeleted, onDetails }) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -29,6 +29,18 @@ function Row({ biz, onDeleted }) {
       onDeleted(biz);
     } catch (e) {
       setError(e.message || "Couldn't delete it. Try again.");
+      setBusy(false);
+    }
+  };
+
+  const details = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      onDetails(await callApi("admin-new-password", { businessId: biz.id }));
+    } catch (e) {
+      setError(e.message);
+    } finally {
       setBusy(false);
     }
   };
@@ -49,6 +61,12 @@ function Row({ biz, onDeleted }) {
         <div><dt>Last login</dt><dd>{shortDate(biz.lastSignIn)}</dd></div>
         <div><dt>Link</dt><dd><a href={biz.link} target="_blank" rel="noreferrer">Open rating page</a></dd></div>
       </dl>
+      {biz.status === "waiting" && !confirming && (
+        <>
+          <button type="button" className="link admin__drop" disabled={busy} aria-label={`New temporary password for ${biz.name}`} onClick={details}>New temporary password</button>
+          {error && <p role="alert" className="error">{error}</p>}
+        </>
+      )}
       {confirming && (
         <div className="admin__confirm">
           <p>
@@ -76,11 +94,14 @@ export default function Admin({ onLogout }) {
   const [list, setList] = useState(null);
   const [listError, setListError] = useState("");
   const maker = useRef(null);
+  const card = useRef(null);
+
+  useEffect(() => { if (made) card.current?.scrollIntoView({ block: "center" }); }, [made]);
 
   // Fills in the form below from a booking
   const useBooking = (b) => {
     setName(b.shop);
-    setEmail(b.contact.includes("@") ? b.contact : "");
+    setEmail(b.contact);
     setError("");
     setMade(null);
     maker.current.scrollIntoView({ block: "start" });
@@ -100,7 +121,7 @@ export default function Admin({ onLogout }) {
   const create = async (e) => {
     e.preventDefault();
     setError("");
-    if (!name.trim() || !email.trim()) return setError("Add the business name and their email.");
+    if (!name.trim() || !email.trim()) return setError("Add the business name, and their email or phone number.");
     setBusy(true);
     try {
       setMade(await callApi("admin-create-business", { name, email, googleLink }));
@@ -128,8 +149,8 @@ export default function Admin({ onLogout }) {
             <label className="field"><span>Business name</span>
               <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="The Corner Cafe" />
             </label>
-            <label className="field"><span>Their business email</span>
-              <input className="input" type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="hello@thecornercafe.co.uk" />
+            <label className="field"><span>Their email or phone number</span>
+              <input className="input" autoComplete="off" autoCapitalize="none" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="hello@thecornercafe.co.uk or 07700 900123" />
             </label>
             <label className="field"><span>Google review link (you can add this later)</span>
               <input className="input" inputMode="url" value={googleLink} onChange={(e) => setGoogleLink(e.target.value)} placeholder="https://g.page/r/..." />
@@ -140,12 +161,12 @@ export default function Admin({ onLogout }) {
         </section>
 
         {made && (
-          <section className="admin__card admin__made" role="status">
+          <section ref={card} className="admin__card admin__made" role="status">
             <h2>{made.name} is ready</h2>
-            <CopyRow label="Login email" value={made.email} />
+            <CopyRow label="They log in with" value={made.email} />
             <CopyRow label="Temporary password" value={made.password} />
             <CopyRow label="Customer link (for the stand)" value={made.link} />
-            <p>They need to log in and choose a new password within 24 hours, or the account is deleted.</p>
+            <p>Write the temporary password down, because it isn't shown again. They choose their own when they first log in. If the shop says no, delete the account below.</p>
           </section>
         )}
 
@@ -158,6 +179,7 @@ export default function Admin({ onLogout }) {
             <Row
               key={b.id}
               biz={b}
+              onDetails={setMade}
               onDeleted={(gone) => {
                 setList((all) => all.filter((x) => x.id !== gone.id));
                 setMade((m) => (m?.slug === gone.slug ? null : m));

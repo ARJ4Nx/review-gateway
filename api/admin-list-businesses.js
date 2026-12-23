@@ -1,4 +1,5 @@
 import { SITE_URL, handle, listAllUsers, requireAdmin, supabase } from "./_lib/server.js";
+import { showLogin } from "../src/lib/login.js";
 
 export default handle("GET", async (req) => {
   await requireAdmin(req);
@@ -24,7 +25,7 @@ export default handle("GET", async (req) => {
         name: b.name,
         slug: b.slug,
         link: `${SITE_URL}/?biz=${b.slug}`,
-        email: user?.email || "",
+        email: showLogin(user?.email),
         tier: b.tier || "free",
         createdAt: b.created_at,
         lastSignIn: user?.last_sign_in_at || null,
