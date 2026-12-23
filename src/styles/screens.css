@@ -54,3 +54,10 @@
 .admin__confirm { margin-top: 16px; padding: 16px; border-radius: 18px; background: var(--bad-bg); font-size: 15px; }
 .admin__confirm > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 @media (max-width: 480px) { .admin h1 { font-size: 28px; } .admin__card { padding: 22px 18px; } .admin__row { padding: 18px; } }
+.admin__visits { margin-bottom: 32px; }
+.admin__visits .admin__h { margin-top: 0; }
+.admin__warn { margin-bottom: 12px; padding: 14px 18px; border-radius: 18px; background: #fdebc2; font-size: 15px; }
+.admin__none { margin: 0 4px; color: var(--ink-2); }
+.admin__drop { min-height: 44px; margin-top: 6px; font-size: 14px; color: var(--ink-2); }
+.admin__old summary { margin: 12px 4px; min-height: 32px; cursor: pointer; color: var(--ink-2); }
+.admin__row dd { overflow-wrap: anywhere; }

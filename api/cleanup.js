@@ -8,6 +8,7 @@ import {
   listAllUsers,
   supabase,
 } from "./_lib/server.js";
+import { emailBooking } from "./_lib/alert.js";
 
 const sha = (s) => createHash("sha256").update(s).digest();
 
@@ -16,6 +17,17 @@ function isExpired(user) {
   if (meta.must_change_password !== true || meta.is_admin === true) return false;
   const created = Date.parse(meta.temp_created_at || user.created_at);
   return Number.isFinite(created) && Date.now() - created > UNCLAIMED_HOURS * 60 * 60 * 1000;
+}
+
+// Sends any booking alert that failed the first time, and deletes old bookings so we don't keep people's details for ever
+async function tidyBookings() {
+  const { data, error } = await supabase
+    .from("trial_bookings").select("*")
+    .eq("status", "booked").is("emailed_at", null).gte("slot_at", new Date().toISOString());
+  if (error) throw error;
+  for (const b of data) await emailBooking(b);
+  const { error: oldError } = await supabase.from("trial_bookings").delete().lt("slot_at", new Date(Date.now() - 90 * 86400000).toISOString());
+  if (oldError) throw oldError;
 }
 
 // Runs once a day from vercel.json. Vercel sends the CRON_SECRET by itself.
@@ -39,6 +51,12 @@ export default handle("GET", async (req) => {
       failed += 1;
       console.error("Could not delete unclaimed account:", listed.id, err?.message);
     }
+  }
+
+  try {
+    await tidyBookings();
+  } catch (err) {
+    console.error("Could not tidy the bookings:", err?.message);
   }
 
   console.log(`Cleanup finished. Deleted ${deleted}, failed ${failed}.`);

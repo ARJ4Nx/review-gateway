@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { LogOut } from "lucide-react";
 import { callApi } from "../lib/data.js";
 import { TIERS } from "../lib/plans.js";
 import { CopyRow } from "../ui/bits.jsx";
+import Bookings from "./Bookings.jsx";
 
 const STATUS = {
   waiting: { label: "Waiting", note: "Still on the temporary password" },
@@ -74,6 +75,16 @@ export default function Admin({ onLogout }) {
   const [made, setMade] = useState(null);
   const [list, setList] = useState(null);
   const [listError, setListError] = useState("");
+  const maker = useRef(null);
+
+  // Fills in the form below from a booking
+  const useBooking = (b) => {
+    setName(b.shop);
+    setEmail(b.contact.includes("@") ? b.contact : "");
+    setError("");
+    setMade(null);
+    maker.current.scrollIntoView({ block: "start" });
+  };
 
   const loadList = useCallback(async () => {
     setListError("");
@@ -109,7 +120,9 @@ export default function Admin({ onLogout }) {
       <main className="admin__in">
         <header><h1>Shop accounts</h1><button type="button" className="btn btn--soft btn--small" onClick={onLogout}><LogOut size={17} /> Log out</button></header>
 
-        <section className="admin__card">
+        <Bookings onUse={useBooking} />
+
+        <section className="admin__card" ref={maker}>
           <h2>Make a new account</h2>
           <form className="form" onSubmit={create}>
             <label className="field"><span>Business name</span>

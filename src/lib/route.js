@@ -9,6 +9,7 @@ const PAGES = {
   "/dashboard": "dashboard",
   "/dashboard/reviews": "dashboard",
   "/dashboard/settings": "dashboard",
+  "/trial": "trial",
   "/terms": "terms",
   "/privacy": "privacy",
 };

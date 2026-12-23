@@ -34,6 +34,7 @@ export default function Legal({ page }) {
             <li>Your name and email, only if you choose to add them. You can leave both blank and still send your rating or feedback.</li>
             <li>We do not use advertising cookies or trackers.</li>
           </ul>
+          <p><b>Shops booking a free trial visit:</b> your shop's name and address, your name, your phone number or email, and the time you pick.</p>
           <p><b>Payments:</b> payments are handled by Stripe. Card details go straight to Stripe and we never see or store them. We receive confirmation that a payment was made.</p>
 
           <h2>Why we use it, and our legal basis</h2>
@@ -41,17 +42,18 @@ export default function Legal({ page }) {
             <li>To run your account, show your dashboard and take payment. Basis: performing our contract with you.</li>
             <li>To pass customer feedback to the business it was meant for. Basis: our legitimate interests, and those of the business, in receiving feedback.</li>
             <li>If you add your name or email, to show the business who the feedback is from and let it reply to you. Basis: legitimate interests. It is not permission to send you marketing.</li>
+            <li>To arrange and carry out a trial visit you book. Basis: taking steps you asked for before a contract.</li>
             <li>To keep the service secure and working. Basis: legitimate interests.</li>
           </ul>
 
           <h2>Who we share it with</h2>
-          <p>Only the companies that help us run the service: Supabase (database and login), Vercel (website hosting) and Stripe (payments). Feedback is shown only to the business it is for. We do not sell personal data.</p>
+          <p>Only the companies that help us run the service: Supabase (database and login), Vercel (website hosting), Stripe (payments) and Resend (sends us an email when a visit is booked). Feedback is shown only to the business it is for. We do not sell personal data.</p>
 
           <h2>Where it is stored</h2>
           <p>Some of these providers may process data outside the UK. Where they do, they use approved safeguards for international transfers.</p>
 
           <h2>How long we keep it</h2>
-          <p>We keep account data while your account is open. If we set up an account for a business in advance, using its public contact details, and the business declines, the account and its details are deleted. Feedback is kept until the business deletes it or the account is closed. You can ask us to delete your data at any time. We keep payment records for as long as the law requires.</p>
+          <p>We keep account data while your account is open. If we set up an account for a business in advance, using its public contact details, and the business declines, the account and its details are deleted. Feedback is kept until the business deletes it or the account is closed. Trial bookings are deleted about 3 months after the visit date. You can ask us to delete your data at any time. We keep payment records for as long as the law requires.</p>
 
           <h2>Your rights</h2>
           <p>You can ask to see, correct or delete your personal data, to restrict or object to how we use it, or to receive a copy. To do this, {contact}. If you are not happy with how we handle your data you can complain to the Information Commissioner's Office at ico.org.uk.</p>

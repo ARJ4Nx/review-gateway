@@ -1,0 +1,27 @@
+/* The "Book a free trial" page */
+.trial__steps { display: flex; gap: 6px; margin-top: 18px; }
+.trial__steps i { flex: 1; height: 4px; border-radius: 4px; background: rgb(12 98 107 / 0.2); }
+.trial__steps i[data-on] { background: var(--teal); }
+.shell__panel .trial__steps + .form { margin-top: 22px; }
+.trial__get { display: grid; gap: 10px; padding: 0; list-style: none; }
+.trial__get li { display: flex; gap: 10px; align-items: flex-start; }
+.trial__get svg { margin-top: 3px; color: var(--teal); }
+.trial__note { font-size: 15px; color: var(--ink-2); }
+.trial__days { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.trial__times { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; padding-top: 16px; border-top: 1px solid var(--line); }
+.trial__days button, .trial__times button { min-height: 48px; padding: 6px; border: 1px solid var(--line); border-radius: 14px; background: rgb(255 255 255 / 0.82); font-size: 15px; font-weight: 520; }
+.trial__days small { display: block; font-size: 13px; font-weight: 450; opacity: 0.75; }
+.trial__days button[aria-pressed="true"], .trial__times button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--white); }
+.trial__more, .trial__back { justify-self: center; min-height: 44px; padding: 0 16px; font-size: 15px; color: var(--ink-2); }
+.trial__back { margin-top: -8px; }
+.trial__trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.trial__gap { margin-top: 22px; }
+.trial__tick { display: grid; place-items: center; width: 52px; height: 52px; margin-top: 18px; border-radius: 50%; background: var(--mint); color: #0d4425; }
+.trial__facts { margin-top: 20px; padding: 4px 18px; border-radius: 20px; background: rgb(255 255 255 / 0.7); }
+.trial__facts div { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; font-size: 15px; }
+.trial__facts div + div { border-top: 1px solid var(--line); }
+.trial__facts dt { color: var(--ink-2); }
+.trial__facts dd { font-weight: 560; text-align: right; overflow-wrap: anywhere; min-width: 0; }
+.trial__sure { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; padding: 16px; border-radius: 18px; background: var(--bad-bg); }
+.trial__sure p { width: 100%; }
+.shell__panel .form__swap + .form__small { margin-top: 4px; }
