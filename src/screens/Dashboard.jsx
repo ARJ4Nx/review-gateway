@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import DashboardView from "../ui/DashboardView.jsx";
 import { fetchBizBySlug, fetchReviews, updateGoogleLink } from "../lib/data.js";
+import { SITE_URL } from "../lib/plans.js";
 import { Loading, Notice } from "./Shell.jsx";
 
 export default function Dashboard({ slug, onLogout }) {
@@ -39,13 +40,13 @@ export default function Dashboard({ slug, onLogout }) {
     );
   }
   if (!biz) return <Loading />;
-  const baseUrl = window.location.href.split("?")[0].split("#")[0];
+  // Always the real address, even if the owner opened the old vercel.app one
   return (
     <div className="full">
       <DashboardView
         biz={biz}
         reviews={reviews}
-        shareUrl={`${baseUrl}?biz=${biz.slug}`}
+        shareUrl={`${SITE_URL}/?biz=${biz.slug}`}
         onSaveLink={async (link) => { await updateGoogleLink(biz.id, link); setBiz((b) => ({ ...b, google_review_link: link })); }}
         onLogout={onLogout}
       />

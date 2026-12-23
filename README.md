@@ -2,7 +2,7 @@
 
 **More Google reviews for local businesses, with bad experiences handled privately.**
 
-Live: **[review-gateway.vercel.app](https://review-gateway.vercel.app)**
+Live: **[reviewgateway.co.uk](https://reviewgateway.co.uk)**
 
 ![ReviewGateway owner dashboard](docs/dashboard.png)
 

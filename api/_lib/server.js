@@ -6,8 +6,8 @@ export const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPAB
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
-// The live address that goes on the NFC cards. Change it here if the site gets its own domain.
-export const SITE_URL = "https://review-gateway.vercel.app";
+// The live address that goes on the NFC cards. Keep it the same as SITE_URL in src/lib/plans.js.
+export const SITE_URL = "https://reviewgateway.co.uk";
 
 // Every pre-made account starts with this password, and the owner must change it at first login.
 export const TEMP_PASSWORD = process.env.TEMP_PASSWORD || "password";

@@ -4,6 +4,7 @@ import { BatteryFull, Nfc, Signal, Wifi } from "lucide-react";
 import RatingView from "../ui/RatingView.jsx";
 import DashboardView from "../ui/DashboardView.jsx";
 import { slugify } from "../lib/data.js";
+import { SITE_URL } from "../lib/plans.js";
 
 const ago = (days, hours) => new Date(Date.now() - days * 86400000 - hours * 3600000).toISOString();
 const EXAMPLES = [
@@ -11,7 +12,7 @@ const EXAMPLES = [
   [5, "", 3, 2], [4, "", 3, 6], [5, "", 5, 1], [5, "", 5, 3], [4, "", 6, 2], [1, "Card machine was down and I had no cash on me.", 7, 1], [5, "", 8, 2], [5, "", 9, 5], [4, "", 11, 2], [5, "", 12, 1],
 ].map(([rating, message, d, h], i) => ({ id: `e${i}`, rating, message, created_at: ago(d, h) }));
 
-const host = typeof window === "undefined" ? "" : window.location.host.replace(/^(localhost|127).*/, "review-gateway.vercel.app");
+const host = SITE_URL.replace("https://", "");
 
 export default function PhoneScreen({ shop, view, banner, mine, onRate, onDone, round }) {
   const [now] = useState(() => new Date());

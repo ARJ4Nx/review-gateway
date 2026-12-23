@@ -1,3 +1,6 @@
+// The live address that goes on the NFC cards. Keep it the same as SITE_URL in api/_lib/server.js.
+export const SITE_URL = "https://reviewgateway.co.uk";
+
 // Live Stripe payment links. If you ever change a price in Stripe, make a new link and swap it in here.
 export const TIERS = {
   free: { name: "Free", price: "£0", amount: 0, limit: 30, period: "lifetime", blurb: "30 reviews, no time limit" },
