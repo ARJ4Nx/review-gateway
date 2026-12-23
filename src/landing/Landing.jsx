@@ -63,7 +63,7 @@ export default function Landing({ goSignup, goLogin }) {
   const [rated, setRated] = useState(0);
   const [mine, setMine] = useState(null);
   const [round, setRound] = useState(0);
-  const [flat] = useState(() => !hasWebGL());
+  const [flat, setFlat] = useState(() => !hasWebGL());
   const [under, setUnder] = useState(false);
 
   const canvas = useRef(null), phone = useRef(null), stage = useRef(null);
@@ -157,7 +157,14 @@ export default function Landing({ goSignup, goLogin }) {
     } else {
       // Waits a moment, so leaving the page straight away never starts the 3D at all
       const wait = setTimeout(() => {
-        stage.current = createStage(canvas.current, { calm, frame, onScreen });
+        if (!canvas.current) return;
+        try {
+          stage.current = createStage(canvas.current, { calm, frame, onScreen });
+        } catch (e) {
+          console.warn("3D could not start, showing the simple version:", e.message);
+          setFlat(true);
+          return;
+        }
         stage.current.setStand(live.current.stand);
       }, 30);
       stop = () => { clearTimeout(wait); stage.current?.destroy(); stage.current = null; };

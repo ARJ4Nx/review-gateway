@@ -595,7 +595,7 @@ export function createStage(canvas, { calm, frame, onScreen }) {
     }
   };
 
-  const go = () => { drawWord(" "); requestAnimationFrame((n) => { last = n; render(n); }); };
+  const go = () => { if (!running) return; drawWord(" "); requestAnimationFrame((n) => { last = n; render(n); }); };
   const fonts = document.fonts?.load ? document.fonts.load('600 40px "Mona Sans Variable"').catch(() => {}) : Promise.resolve();
   Promise.race([Promise.all([fonts, renderer.compileAsync(scene, camera).catch(() => {})]), new Promise((r) => setTimeout(r, 2500))]).then(go);
 
