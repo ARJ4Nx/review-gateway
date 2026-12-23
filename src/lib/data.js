@@ -1,0 +1,82 @@
+// Everything that talks to Supabase or to our own server functions.
+import { supabase } from "../supabaseClient";
+
+export const slugify = (s) =>
+  s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+
+export async function fetchBizBySlug(slug) {
+  const { data, error } = await supabase.from("businesses").select("*").eq("slug", slug).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+export async function fetchBizByUserId(userId) {
+  const { data, error } = await supabase.from("businesses").select("*").eq("user_id", userId).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+// Owners can only change their Google review link from the app.
+// The plan and review counters are locked in the database and only change through payments.
+export async function updateGoogleLink(id, link) {
+  const { error } = await supabase.from("businesses").update({ google_review_link: link }).eq("id", id);
+  if (error) throw error;
+}
+
+export async function fetchReviews(businessId) {
+  const { data, error } = await supabase
+    .from("reviews")
+    .select("*")
+    .eq("business_id", businessId)
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return data;
+}
+
+export async function insertReview(businessId, slug, rating, message) {
+  const { error } = await supabase.from("reviews").insert({ business_id: businessId, rating, message });
+  if (error) throw error;
+  const { error: rpcError } = await supabase.rpc("increment_review_count", { p_slug: slug });
+  // The review itself is already saved here, so a counter problem must not make the customer send it twice
+  if (rpcError) console.error("Review saved, but the counter did not update:", rpcError.message);
+}
+
+async function makeUniqueSlug(name) {
+  const base = slugify(name) || "business";
+  let slug = base;
+  let n = 1;
+  while (await fetchBizBySlug(slug)) {
+    n += 1;
+    slug = `${base}-${n}`;
+  }
+  return slug;
+}
+
+export async function createBusiness(userId, name) {
+  const slug = await makeUniqueSlug(name);
+  // Only these four fields are allowed at signup. The plan and counters use the database defaults (free, 0, 0).
+  const { data, error } = await supabase
+    .from("businesses")
+    .insert({ user_id: userId, slug, name, google_review_link: "" })
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+// Calls one of our server functions in /api as the logged-in user.
+// With a body it sends a POST, without one it sends a GET.
+export async function callApi(name, body) {
+  const { data } = await supabase.auth.getSession();
+  const res = await fetch(`/api/${name}`, {
+    method: body ? "POST" : "GET",
+    headers: {
+      Authorization: `Bearer ${data.session?.access_token || ""}`,
+      ...(body ? { "Content-Type": "application/json" } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const reply = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(reply.error || "Something went wrong. Please try again.");
+  return reply;
+}

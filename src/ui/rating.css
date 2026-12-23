@@ -1,0 +1,52 @@
+/* Sizes use the box this sits in (cqw, cqh), so it looks the same on a real phone and on the 3D one */
+.rv { position: relative; height: 100%; min-height: 100%; container-type: size; overflow: hidden; }
+.rv__in { position: relative; height: 100%; max-width: 440px; margin: 0 auto; padding: max(72px, 15cqh) 24px 36px; display: flex; flex-direction: column; overflow-y: auto; }
+
+.rv__head { text-align: center; }
+.rv__head h1 { font-size: clamp(30px, 9.2cqw, 40px); }
+.rv__head p { margin-top: 12px; font-size: 18px; color: var(--ink-2); text-wrap: balance; }
+.rv__head--left { text-align: left; }
+.rv__head--left p { text-wrap: pretty; }
+
+.rv__rate { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px 0; }
+.rv__stars { display: flex; touch-action: pan-y; }
+.rv__stars button { padding: 10px 9px; border: 0; background: none; line-height: 0; border-radius: 16px; color: rgb(255 255 255 / 0.92); filter: drop-shadow(0 3px 5px rgb(8 60 70 / 0.18)); transition: color 0.18s, transform 0.4s var(--ease); -webkit-tap-highlight-color: transparent; }
+
+.rv__stars path { stroke: rgb(12 98 107 / 0.42); stroke-width: 1; transition: stroke 0.18s; }
+.rv__stars [data-on] path { stroke: var(--star); }
+.rv__stars button:hover { transform: translateY(-3px); }
+.rv__stars button[data-on] { color: var(--star); animation: rv-pop 0.46s var(--ease) calc(var(--n) * 28ms) backwards; }
+@keyframes rv-pop { 0% { transform: scale(0.72); } 45% { transform: scale(1.14) translateY(-5px); } 100% { transform: none; } }
+.rv__word { margin-top: 16px; min-height: 28px; font-size: 18px; font-weight: 540; color: var(--ink-2); }
+
+.rv__foot { display: grid; gap: 12px; }
+.rv__foot .btn { min-height: 56px; font-size: 17px; }
+.rv__form { flex: 1; padding: 28px 0 24px; }
+.rv__form .input { border-radius: 20px; padding: 18px; font-size: 17px; resize: none; }
+.rv__back { margin-top: 16px; min-height: 44px; font-size: 15px; color: var(--ink-2); }
+
+/* Rings that spread from the star you picked */
+.rv__water { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.rv__water span { position: absolute; left: calc(50% + (var(--x) - 3) * 64px); top: 55%; }
+.rv__water i { position: absolute; width: 720px; height: 720px; margin: -360px; border-radius: 50%; border: 2px solid rgb(255 255 255 / 0.95); box-shadow: 0 0 0 7px rgb(255 255 255 / 0.22), inset 0 0 0 7px rgb(12 98 107 / 0.05); opacity: 0; transform: scale(0.05); animation: rv-ring 1.7s cubic-bezier(0.16, 0.6, 0.4, 1); }
+.rv__water i:nth-child(2) { animation-delay: 0.15s; }
+.rv__water i:nth-child(3) { animation-delay: 0.32s; }
+@keyframes rv-ring { 0% { opacity: 0.95; transform: scale(0.05); } 100% { opacity: 0; transform: scale(1.1); } }
+
+/* The "sent" card, with a slow band of colour round its edge */
+.rv__sent { margin: auto 0; padding-bottom: 6cqh; }
+.rv__edge { position: relative; padding: 5px; border-radius: 36px; overflow: hidden; isolation: isolate; box-shadow: 0 32px 64px -28px rgb(8 60 70 / 0.45); animation: rv-in 0.7s var(--ease); }
+.rv__edge::before { content: ""; position: absolute; z-index: -1; left: 50%; top: 50%; width: 900px; height: 900px; margin: -450px; background: conic-gradient(var(--dew), #fff, var(--mint), #58c5ca, #fff, #7fdc97, var(--dew)); animation: spin 6s linear infinite; }
+@keyframes rv-in { from { opacity: 0; transform: translateY(24px) scale(0.96); } }
+.rv__card { padding: 32px 24px 24px; border-radius: 31px; background: #f7fcfb; text-align: center; box-shadow: 0 0 22px 6px #f7fcfb; }
+.rv__tick { display: inline-grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; background: var(--mint); color: #0d4425; }
+.rv__card h1 { margin-top: 20px; font-size: 30px; }
+.rv__card p { margin-top: 10px; font-size: 17px; color: var(--ink-2); text-wrap: balance; }
+.rv__card .btn { margin-top: 24px; min-height: 56px; font-size: 17px; }
+.rv__card dl { margin-top: 24px; padding: 4px 18px; border-radius: 20px; background: var(--fill); }
+.rv__card dl div { display: flex; justify-content: space-between; gap: 16px; padding: 13px 0; font-size: 15px; text-align: left; }
+.rv__card dl div + div { border-top: 1px solid var(--line); }
+.rv__card dt { color: var(--ink-2); white-space: nowrap; }
+.rv__card dd { margin: 0; font-weight: 560; text-align: right; overflow-wrap: anywhere; }
+
+@container (max-height: 560px) { .rv__in { padding-top: 32px; } }
