@@ -8,14 +8,20 @@
 .site > main :is(a, button, input, label, summary, details, .glass) { pointer-events: auto; }
 
 /* ---- the phone's glass, laid over the 3D phone ---- */
-.phone { position: fixed; z-index: 2; left: 0; top: 0; width: 390px; height: 844px; transform-origin: 0 0; visibility: hidden; border-radius: 54px; overflow: hidden; background: #cfe9e9; touch-action: pan-y; }
+.phone { position: fixed; z-index: 2; left: 0; top: 0; width: 390px; height: 844px; transform-origin: 0 0; visibility: hidden; will-change: transform; border-radius: 54px; overflow: hidden; background: #cfe9e9; touch-action: pan-y; }
+.phone[data-warm] { visibility: visible; opacity: 0.01; pointer-events: none; }
+.phone[data-warm] .ph__page { opacity: 1; transform: none; transition: none; }
+.copies { position: fixed; z-index: 2; inset: 0; overflow: hidden; opacity: 0.01; pointer-events: none; }
+.copies > * { position: absolute; inset: 0 0 auto; margin: auto; }
+.phone .glass { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.phone .db__nav { background: rgb(240 250 250 / 0.97); }
 .ph { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
 .ph__status { position: absolute; z-index: 5; inset: 0 0 auto; height: 54px; padding: 17px 30px 0 40px; display: flex; justify-content: space-between; align-items: flex-start; font-size: 16px; line-height: 1.2; pointer-events: none; }
 .ph__status b { width: 60px; font-weight: 620; }
 .ph__status i { position: absolute; left: 50%; top: 11px; width: 122px; height: 35px; margin-left: -61px; border-radius: 20px; background: #050708; }
 .ph__status span { display: flex; align-items: center; gap: 5px; }
 .ph[data-view="lock"] .ph__status { color: #fff; }
-.ph[data-view="dash"] .ph__status { height: 72px; background: linear-gradient(#cbe1e4 68%, rgb(203 225 228 / 0)); }
+.phone[data-warm] .ph__status, .ph[data-view="dash"] .ph__status { height: 72px; background: linear-gradient(#cbe1e4 68%, rgb(203 225 228 / 0)); }
 .ph__home { position: absolute; z-index: 5; left: 50%; bottom: 8px; width: 138px; height: 5px; margin-left: -69px; border-radius: 3px; background: var(--ink); pointer-events: none; }
 .ph[data-view="lock"] .ph__home { background: #fff; }
 
@@ -50,7 +56,7 @@
 .hero h1 { font-size: clamp(38px, 3.9vw, 62px); line-height: 1.02; }
 .hero__copy > p { margin-top: 18px; max-width: 44ch; font-size: clamp(17px, 1.3vw, 20px); line-height: 1.45; }
 .hero__go { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
-.btn--glass { color: var(--ink); background: rgb(255 255 255 / 0.66); border-color: rgb(255 255 255 / 0.8); box-shadow: none; }
+.btn--glass { -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--ink); background: rgb(255 255 255 / 0.74); border-color: rgb(255 255 255 / 0.8); box-shadow: none; }
 .btn--glass:hover { background: #fff; }
 .hero__side { display: grid; gap: 12px; width: 236px; flex: none; }
 .swatch { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 6px; border-radius: 26px; }
@@ -73,7 +79,6 @@
 .step__copy { width: min(480px, 40vw); }
 .step h2 { font-size: clamp(36px, 4.6vw, 72px); line-height: 1.02; }
 .step__copy > p { margin-top: 20px; max-width: 40ch; font-size: clamp(17px, 1.35vw, 21px); line-height: 1.45; }
-.step__stick { opacity: var(--fade, 1); }
 .step--private .step__stick { justify-content: flex-end; }
 .step__copy > .step__small { font-size: 14px; color: #bfe6e6; }
 .shop { display: block; margin-top: 28px; max-width: 360px; }
@@ -131,6 +136,15 @@
 .site[data-flat] .phone { box-shadow: 0 0 0 12px #050708, 0 40px 80px 10px rgb(8 60 70 / 0.4); }
 .site[data-flat] .swatch p { display: none; }
 .site[data-flat] .step--private { background: linear-gradient(180deg, #106a75, #03202a); }
+
+/* Live blur over moving water is the slowest thing a browser can draw, so big or repeated panels go without */
+.price__panel, .faq .glass, .foot.glass { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.faq details { background: rgb(240 250 249 / 0.84); }
+.price__panel { background: rgb(236 248 247 / 0.8); }
+.foot.glass { background: rgb(236 248 247 / 0.88); }
+@media (max-width: 760px), (pointer: coarse) {
+  .site > main .glass { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgb(236 248 247 / 0.86); }
+}
 
 /* ---- small screens ---- */
 @media (max-width: 900px) {

@@ -38,7 +38,7 @@ export const SKY = /* glsl */ `
 
 export const skyVert = /* glsl */ `
   varying vec3 vDir;
-  void main() { vDir = position; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); }
+  void main() { vDir = position; gl_Position = (projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0)).xyww; }
 `;
 export const skyFrag = /* glsl */ `
   uniform float uTime; varying vec3 vDir;
@@ -75,9 +75,10 @@ export const waterVert = /* glsl */ `
   void main() { vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; vMirror = uMirror * w; gl_Position = projectionMatrix * viewMatrix * w; }
 `;
 export const waterFrag = /* glsl */ `
-  uniform sampler2D uReflect, uSim; uniform float uTime, uSize, uTexel; uniform vec2 uCentre; uniform float uCalm;
+  uniform sampler2D uReflect, uSim, uSimOld; uniform float uTime, uSize, uTexel, uBlend; uniform vec2 uCentre; uniform float uCalm;
   varying vec3 vWorld; varying vec4 vMirror;
-  ${SKY}
+  ${NOISE}
+  float wave(vec2 p) { return mix(texture2D(uSimOld, p).r, texture2D(uSim, p).r, uBlend); }
   void main() {
     vec3 toCam = cameraPosition - vWorld;
     float dist = length(toCam);
@@ -86,9 +87,9 @@ export const waterFrag = /* glsl */ `
     vec2 g = vec2(0.0);
     float h = 0.0;
     if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) {
-      h = texture2D(uSim, uv).r;
-      g = vec2(texture2D(uSim, uv + vec2(uTexel, 0.0)).r - texture2D(uSim, uv - vec2(uTexel, 0.0)).r,
-               texture2D(uSim, uv + vec2(0.0, uTexel)).r - texture2D(uSim, uv - vec2(0.0, uTexel)).r);
+      h = wave(uv);
+      g = vec2(wave(uv + vec2(uTexel, 0.0)) - wave(uv - vec2(uTexel, 0.0)),
+               wave(uv + vec2(0.0, uTexel)) - wave(uv - vec2(0.0, uTexel)));
     }
     vec2 p = vWorld.xz;
     float near = 1.0 / (1.0 + dist * 0.06);
@@ -109,11 +110,6 @@ export const waterFrag = /* glsl */ `
     c = mix(c, rgb(228., 243., 241.), smoothstep(14.0, 60.0, dist) * 0.92);
     gl_FragColor = vec4(c, 0.0);
   }
-`;
-
-export const addFrag = /* glsl */ `
-  uniform sampler2D uTex; uniform float uWeight; varying vec2 vUv;
-  void main() { gl_FragColor = texture2D(uTex, vUv) * uWeight; }
 `;
 
 // Last step: the waterline that climbs the screen, the deep below it, and a little grain to stop banding

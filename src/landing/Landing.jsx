@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import "@fontsource-variable/mona-sans/wdth.css";
 import "./landing.css";
@@ -12,6 +12,7 @@ import whiteFace from "./stand-white.webp";
 import blackFace from "./stand-black.webp";
 import { createStage } from "./scene.js";
 
+const Screen = memo(PhoneScreen); // only redrawn when something on the phone changes
 const WORDS = ["", "Bad", "Not great", "OK", "Good", "Excellent"];
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
@@ -92,7 +93,7 @@ export default function Landing({ goLogin, goTrial }) {
 
   useEffect(() => {
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let map = [], fades = [], H = 1, pricesEnd = 0, privTop = 0, drainAt = 0, rooms = [306, 306, 306], slots = null;
+    let map = [], fades = [], scrolls = 0, warm = 0, H = 1, pricesEnd = 0, privTop = 0, drainAt = 0, rooms = [306, 306, 306], slots = null;
     // The height you can always see. innerHeight changes as a phone's browser bar slides, and that made things jump.
     const visible = () => tap.current?.querySelector(".step__stick").offsetHeight || window.innerHeight;
     const measure = () => {
@@ -118,13 +119,16 @@ export default function Landing({ goLogin, goTrial }) {
       privTop = p.top;
       pricesEnd = $.bottom - H * 0.6;
       drainAt = p.bottom - H;
-      fades = [[tap, t.bottom], [rate, r.bottom], [priv, p.bottom - H * 0.2]];
+      const list = phone.current?.querySelector(".db__main");
+      scrolls = list ? Math.min(760, list.scrollHeight - list.clientHeight) : 0;
+      fades = [[tap, t.bottom], [rate, r.bottom], [priv, p.bottom - H * 0.2]].map(([sec, b]) => ({ el: sec.current.querySelector(".step__stick"), bottom: b, was: "" }));
       map = [
         [0, 0], [t.top, 1], [t.top + tapRun * 0.42, 2], [t.top + tapRun * 0.66, 2.02], [r.top - H * 0.1, 3], [r.bottom - H * 1.08, 3.001],
         [p.top - H * 0.4, 4], [drainAt, 4.001], [drainAt + H * 0.9, 5], [Math.max($.top + 1, e.top - H * 0.85), 5.001], [e.top, 6],
       ];
     };
-    let shown = "", bannerOn = false, tapped = false, isUnder = false, wasBack = false;
+    let dry = () => {};
+    let shown = "", bannerOn = false, tapped = false, isUnder = false, wasBack = false, listAt = -1;
 
     const frame = () => {
       const y = window.scrollY;
@@ -144,6 +148,8 @@ export default function Landing({ goLogin, goTrial }) {
     const onScreen = (matrix, s) => {
       const el = phone.current;
       if (!el) return;
+      // The phone's pages are first drawn unseen while the stand flies in, so they don't stall the scroll later
+      if (el.dataset.warm !== undefined) { warm ||= performance.now(); const done = (performance.now() - warm) / 480; el.querySelector(".db__main").scrollTop = done < 1 ? done * scrolls : 0; if (!matrix && done < 1) return; dry(); }
       el.style.visibility = matrix ? "visible" : "hidden";
       if (matrix) el.style.transform = matrix;
 
@@ -159,14 +165,32 @@ export default function Landing({ goLogin, goTrial }) {
       const y = window.scrollY;
       const mid = frame().line;
       if (mid > 0.94 !== isUnder) { isUnder = mid > 0.94; setUnder(isUnder); }
-      for (const [r, bottom] of fades) r.current?.style.setProperty("--fade", clamp((bottom - H * 0.98 - y) / (H * 0.2) + 1).toFixed(3));
+      for (const f of fades) {
+        const now = clamp((f.bottom - H * 0.98 - y) / (H * 0.2) + 1).toFixed(3);
+        if (now !== f.was) { f.was = now; f.el.style.opacity = now; }
+      }
       const list = el.querySelector(".db__main");
-      if (list) {
+      if (list && next === "dash") {
         const run = clamp((y - privTop - H * 0.35) / Math.max(1, drainAt - privTop - H * 0.7));
-        list.scrollTop = run * run * (3 - 2 * run) * Math.min(760, list.scrollHeight - list.clientHeight);
+        const to = Math.round(run * run * (3 - 2 * run) * scrolls);
+        if (to !== listAt) { listAt = to; list.scrollTop = to; }
       }
     };
 
+    if (phone.current && !flat) {
+      // Draws the phone, the prices and the questions once at 1% strength, before anyone scrolls to them.
+      // The browser keeps the phone at the size it is first drawn, so this is the biggest it will ever be.
+      const el = phone.current, copies = document.createElement("div");
+      el.dataset.warm = "";
+      el.style.transform = `translate(0, 60px) scale(${(window.innerHeight * 0.86 / 844).toFixed(3)})`;
+      copies.className = "copies";
+      copies.inert = true;
+      copies.setAttribute("aria-hidden", "true");
+      for (const q of [".price__panel", ".faq details", ".end"]) copies.append(document.querySelector(q).cloneNode(true));
+      copies.querySelectorAll("[id], [for], [name]").forEach((n) => ["id", "for", "name"].forEach((a) => n.removeAttribute(a)));
+      el.parentNode.append(copies);
+      dry = () => { delete el.dataset.warm; copies.remove(); };
+    }
     measure();
     const watch = new ResizeObserver(measure);
     watch.observe(document.documentElement);
@@ -212,7 +236,7 @@ export default function Landing({ goLogin, goTrial }) {
       }, 30);
       stop = () => { clearTimeout(wait); stage.current?.destroy(); stage.current = null; };
     }
-    return () => { stop(); if (again) document.removeEventListener("visibilitychange", again); watch.disconnect(); window.removeEventListener("resize", measure); };
+    return () => { stop(); dry(); if (again) document.removeEventListener("visibilitychange", again); watch.disconnect(); window.removeEventListener("resize", measure); };
   }, [flat, redo]);
 
   useEffect(() => { stage.current?.setStand?.(stand); }, [stand]);
@@ -235,18 +259,21 @@ export default function Landing({ goLogin, goTrial }) {
     window.scrollTo({ top: ref.current.getBoundingClientRect().top + window.scrollY + 1, behavior: calm ? "instant" : "smooth" });
   };
 
+  const onRate = useCallback((n) => { setRated(n); stage.current?.stars?.(n); }, []);
+  const onDone = useCallback((rating, message, who) => setMine({ rating, message, customer_name: who.name, customer_email: who.email, created_at: new Date().toISOString() }), []);
+
   return (
     <div className="site" data-flat={flat || undefined} data-under={under || undefined}>
       <canvas key={redo} ref={canvas} className="stage" aria-hidden="true" />
       <div ref={phone} className="phone" role="group" aria-label="Example phone you can use">
-        <PhoneScreen
+        <Screen
           shop={shop}
           view={view}
           banner={banner}
           mine={mine}
           round={round}
-          onRate={(n) => { setRated(n); stage.current?.stars?.(n); }}
-          onDone={(rating, message, who) => setMine({ rating, message, customer_name: who.name, customer_email: who.email, created_at: new Date().toISOString() })}
+          onRate={onRate}
+          onDone={onDone}
         />
       </div>
 

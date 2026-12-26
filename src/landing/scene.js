@@ -12,6 +12,8 @@ const SCREEN_H = 844;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const mix = (a, b, t) => a + (b - a) * t;
 const ease = (t) => t * t * (3 - 2 * t);
+// A curve from a to b that starts at speed va and ends at speed vb, over a stretch of length d
+const glide = (a, b, va, vb, d, t) => (1 + 2 * t) * (1 - t) ** 2 * a + t * (1 - t) ** 2 * va * d + t * t * (3 - 2 * t) * b + t * t * (t - 1) * vb * d;
 
 /* ---------- models ---------- */
 
@@ -187,8 +189,11 @@ export function createStage(canvas, { calm, frame, onScreen, visible, onLost }) 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // the last shader does the colour conversion
   renderer.autoClear = false;
+  renderer.setClearColor(0x000000, 0); // see-through, so the water shows behind things once you are under it
   const small = window.matchMedia("(max-width: 760px), (pointer: coarse)").matches;
-  let dpr = Math.min(window.devicePixelRatio || 1, small ? 1.75 : 2);
+  const dpr = Math.min(window.devicePixelRatio || 1, small ? 1.75 : 2);
+  const MOST = small ? 1.8e6 : 6e6; // the most pixels worth drawing, so a huge screen doesn't slow everything down
+  let quality = 1;
 
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 200);
   const mirrorCam = new THREE.PerspectiveCamera(FOV, 1, 0.1, 200);
@@ -203,8 +208,8 @@ export function createStage(canvas, { calm, frame, onScreen, visible, onLost }) 
   phoneScene.add(key.clone());
 
   const time = { value: 0 };
-  const skyMesh = new THREE.Mesh(new THREE.SphereGeometry(50, 48, 32), new THREE.ShaderMaterial({ vertexShader: S.skyVert, fragmentShader: S.skyFrag, uniforms: { uTime: time }, side: THREE.BackSide, depthWrite: false, depthTest: false }));
-  skyMesh.renderOrder = -10;
+  const skyMesh = new THREE.Mesh(new THREE.SphereGeometry(50, 48, 32), new THREE.ShaderMaterial({ vertexShader: S.skyVert, fragmentShader: S.skyFrag, uniforms: { uTime: time }, side: THREE.BackSide, depthWrite: false }));
+  skyMesh.renderOrder = 10; // after the water and stands, so the hidden part of the sky is never worked out
   skyMesh.frustumCulled = false;
   scene.add(skyMesh);
 
@@ -225,7 +230,7 @@ export function createStage(canvas, { calm, frame, onScreen, visible, onLost }) 
   const mirror = rt(16, 16, { depthBuffer: true });
   const waterMat = new THREE.ShaderMaterial({
     vertexShader: S.waterVert, fragmentShader: S.waterFrag,
-    uniforms: { uReflect: { value: mirror.texture }, uSim: { value: null }, uTime: time, uSize: { value: SIM_AREA }, uTexel: { value: 1 / SIM }, uCentre: { value: centre }, uCalm: { value: 0 }, uMirror: { value: new THREE.Matrix4() } },
+    uniforms: { uReflect: { value: mirror.texture }, uSim: { value: null }, uSimOld: { value: null }, uBlend: { value: 1 }, uTime: time, uSize: { value: SIM_AREA }, uTexel: { value: 1 / SIM }, uCentre: { value: centre }, uCalm: { value: 0 }, uMirror: { value: new THREE.Matrix4() } },
   });
   const water = new THREE.Mesh(new THREE.PlaneGeometry(240, 160).rotateX(-Math.PI / 2).translate(0, 0, -60), waterMat);
   scene.add(water);
@@ -235,7 +240,8 @@ export function createStage(canvas, { calm, frame, onScreen, visible, onLost }) 
 
   /* stands */
   const loader = new THREE.TextureLoader();
-  const tex = (url) => { const t = loader.load(url); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t; };
+  const waits = [];
+  const tex = (url) => { let t; waits.push(new Promise((r) => { t = loader.load(url, r, undefined, r); })); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t; };
   const geo = standGeometry();
   const makeStand = (url, color) => {
     const base = { roughness: 0.42, specularIntensity: 0.28, clearcoat: 0.16, clearcoatRoughness: 0.2, envMapIntensity: color === "white" ? 0.72 : 0.42 };
@@ -321,8 +327,7 @@ export function createStage(canvas, { calm, frame, onScreen, visible, onLost }) 
   };
 
   /* final picture */
-  let sceneRT, sumRT;
-  const addMat = shader(S.addFrag, { uTex: { value: null }, uWeight: { value: 1 } }, { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor });
+  let sceneRT;
   const finalMat = shader(S.finalFrag, { uTex: { value: null }, uTime: time, uLine: { value: -1 }, uAspect: { value: 1 }, uChop: { value: 0 } });
 
   /* sizes */
@@ -332,22 +337,22 @@ export function createStage(canvas, { calm, frame, onScreen, visible, onLost }) 
   const resize = () => {
     const w0 = canvas.clientWidth || window.innerWidth, h0 = canvas.clientHeight || window.innerHeight;
     const v0 = Math.min(h0, visible?.() || h0);
-    const now = [w0, h0, v0, dpr].join();
+    const now = [w0, h0, v0, quality].join();
     if (now === sized) return; // phones say "resize" every time the browser bar slides, when nothing here has changed
     sized = now;
     W = w0; H = h0; V = v0;
-    renderer.setPixelRatio(dpr);
+    const sharp = Math.min(dpr, Math.sqrt(MOST / (W * H))) * quality;
+    renderer.setPixelRatio(sharp);
     renderer.setSize(W, H, false);
     tall = W / V < 0.85;
     low = !tall && V < 480; // a phone turned sideways
     dist = tall ? clamp(5.4 / (W / V), 7.6, 13) : clamp(11.6 / (W / V), 7.2, 11);
     camera.setViewOffset(W, V, 0, 0, W, H);
     mirrorCam.setViewOffset(W, V, 0, V - H, W, H);
-    const w = Math.round(W * dpr), h = Math.round(H * dpr);
-    sceneRT?.dispose(); sumRT?.dispose();
+    const w = Math.round(W * sharp), h = Math.round(H * sharp);
+    sceneRT?.dispose();
     sceneRT = rt(w, h, { depthBuffer: true, samples: 4 });
-    sumRT = rt(w, h);
-    mirror.setSize(Math.round(w * 0.6), Math.round(h * 0.6));
+    mirror.setSize(Math.round(w * (small ? 0.5 : 0.6)), Math.round(h * (small ? 0.5 : 0.6)));
     finalMat.uniforms.uAspect.value = W / H;
   };
   resize();
@@ -392,26 +397,24 @@ export function createStage(canvas, { calm, frame, onScreen, visible, onLost }) 
   const lost = (e) => { e.preventDefault(); running = false; onLost?.(); };
   canvas.addEventListener("webglcontextlost", lost);
 
-  /* moving things: remember last frame so fast moves can be blurred like film */
-  const track = (o) => ({ o, p: new THREE.Vector3(), q: new THREE.Quaternion(), s: 1, p0: new THREE.Vector3(), q0: new THREE.Quaternion(), s0: 1 });
+  /* moving things */
+  const track = (o) => ({ o, p: new THREE.Vector3(), q: new THREE.Quaternion(), s: 1 });
   const tracked = [track(stands.white), track(stands.black), track(phone)];
   const euler = new THREE.Euler();
   const v = new THREE.Vector3();
   const m4 = new THREE.Matrix4();
-  const axis = new THREE.Vector3();
   const camQ = new THREE.Quaternion();
 
-  let running = true, last = 0, start = 0, landed = calm, slow = 0, rain = 0, rainDebt = 0, simDebt = 0, ready = false, s = null, lastS = 0, frames = 0, lookNow = 1, room = 0;
+  let running = true, last = 0, clock = 0, landed = calm, rain = 0, rainDebt = 0, simDebt = 0, ready = false, s = null, lastS = 0, lookNow = 1, room = 0;
   const FLY = 2.3;
   const path = new THREE.CatmullRomCurve3([[-9, 4.6, -44], [-3.4, 2.6, -13], [0, 0, 3], [0, 0.6, 0.5], [0, 0, 0]].map((p) => new THREE.Vector3(...p)));
 
   // On phones the words and the stand share a small screen. The page measures the free space (in pixels from the top)
   // and this works out how far away the stand must be, and where the camera must look, to stand exactly in it.
-  let fitKey = "", fitP = null;
+  let fitKey = null, fitSize = "", fitP = null;
   const fitted = (slots) => {
-    const key = sized + JSON.stringify(slots);
-    if (key === fitKey) return fitP;
-    fitKey = key;
+    if (slots === fitKey && sized === fitSize) return fitP; // the page hands over a new object whenever it measures again
+    fitKey = slots; fitSize = sized;
     const base = tall ? TALL : WIDE, k = Math.tan((FOV / 2) * RAD);
     const fit = ({ top, bottom }) => {
       const up = Math.atan((1 - (2 * top) / V) * k), down = Math.atan((1 - (2 * bottom) / V) * k);
@@ -458,9 +461,9 @@ export function createStage(canvas, { calm, frame, onScreen, visible, onLost }) 
     const half = (z) => Math.tan((FOV / 2) * RAD) * (dist - z) * (W / V);
     let x = a.x * half(a.z), y = 0, z = a.z, ry = a.ry + ptr.spin + ptr.sx * 0.12, rx = 0, rz = 0;
     if (!landed) {
-      const t = clamp((now - start) / 1000 / FLY);
+      const t = clamp((clock - 0.4) / FLY);
       // Out of the mist, right past the camera, then down onto the water
-      const k = t < 0.62 ? 0.5 * (t / 0.62) ** 1.25 : mix(0.5, 1, ease((t - 0.62) / 0.38) * 0.4 + ((t - 0.62) / 0.38) ** 1.7 * 0.6);
+      const k = t < 0.58 ? glide(0, 0.5, 0.35, 0.5, 0.58, t / 0.58) : glide(0.5, 1, 0.5, 1.25, 0.42, (t - 0.58) / 0.42);
       path.points[2].set(x * 1.05, 0.1, dist * 0.34);
       path.points[3].set(x * 1.12, 0.62, z + 0.5);
       path.points[4].set(x, 0, z);
@@ -544,10 +547,13 @@ export function createStage(canvas, { calm, frame, onScreen, visible, onLost }) 
       pass(simMat, simB);
       [simA, simB] = [simB, simA];
     }
+    // the ripples move 60 times a second; screens don't, so show the moment in between
     waterMat.uniforms.uSim.value = simA.texture;
+    waterMat.uniforms.uSimOld.value = simB.texture;
+    waterMat.uniforms.uBlend.value = simDebt;
   };
 
-  const place = (k) => tracked.forEach(({ o, p, q, s: sc, p0, q0, s0 }) => { o.position.lerpVectors(p0, p, k); o.quaternion.slerpQuaternions(q0, q, k); o.scale.setScalar(mix(s0, sc, k)); });
+  const place = () => tracked.forEach(({ o, p, q, s: sc }) => { o.position.copy(p); o.quaternion.copy(q); o.scale.setScalar(sc); });
 
   const PROJ = new THREE.Matrix4();
   const screenMatrix = () => {
@@ -562,6 +568,49 @@ export function createStage(canvas, { calm, frame, onScreen, visible, onLost }) 
     return `matrix3d(${e.map((n, i) => ((i === 2 || i === 6 || i === 14) ? 0 : i === 10 ? 1 : n / w).toFixed(7)).join(",")})`;
   };
 
+  // Slower devices get fewer pixels instead of a choppy page. If fewer pixels doesn't help (a phone in low power mode
+  // is held at 30 frames a second whatever we do), the sharp picture comes back and stays.
+  const pace = { n: -12, sum: 0, before: 0, done: calm };
+  const keepPace = (raw) => {
+    if (pace.done || raw > 1) return;
+    pace.n += 1;
+    if (pace.n <= 0) return;
+    pace.sum += raw;
+    if (pace.n < 40 && pace.sum < 1.5) return;
+    const avg = pace.sum / pace.n;
+    pace.n = -4; pace.sum = 0;
+    if (pace.before && avg > pace.before * 0.88) { quality = Math.min(1, quality / 0.78); pace.done = true; return; }
+    pace.before = 0;
+    if (avg < 0.021) return;
+    if (quality < 0.55) { pace.done = true; return; }
+    pace.before = avg;
+    quality *= 0.78;
+  };
+
+  const picture = (deep) => {
+    if (!deep) {
+      mirrorCam.position.set(camera.position.x, -camera.position.y, camera.position.z);
+      mirrorCam.lookAt(ptr.sx * 0.05, -lookNow, 0);
+      mirrorCam.updateMatrixWorld();
+      waterMat.uniforms.uMirror.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(mirrorCam.projectionMatrix).multiply(mirrorCam.matrixWorldInverse);
+      water.visible = false;
+      skyMesh.visible = true;
+      wordMat.opacity = word.userData.show * 0.34;
+      renderer.setRenderTarget(mirror);
+      renderer.clear();
+      renderer.render(scene, mirrorCam);
+      if (!tall && phone.visible) renderer.render(phoneScene, mirrorCam);
+      wordMat.opacity = word.userData.show;
+    }
+    water.visible = skyMesh.visible = !deep;
+    renderer.setRenderTarget(sceneRT);
+    renderer.clear();
+    renderer.render(scene, camera);
+    if (phone.visible) { renderer.clearDepth(); renderer.render(phoneScene, camera); }
+    finalMat.uniforms.uTex.value = sceneRT.texture;
+    pass(finalMat, null);
+  };
+
   const render = (now) => {
     if (!running) return;
     requestAnimationFrame(render);
@@ -569,77 +618,45 @@ export function createStage(canvas, { calm, frame, onScreen, visible, onLost }) 
     const raw = (now - last) / 1000;
     const dt = clamp(raw, 0.001, 0.05);
     last = now;
-    if (!start) start = now + 250;
-    frames += 1;
+    clock += dt; // a hiccup pauses the fly-in for a moment instead of making it jump
     time.value = calm ? 8 : now / 1000;
 
-    tracked.forEach((t) => { t.p0.copy(t.p); t.q0.copy(t.q); t.s0 = t.s; });
+    resize(); // does nothing unless the size or quality changed. Done just before drawing, so the picture is never blank
     pose(dt, now);
-    if (frames === 1) tracked.forEach((t) => { t.p0.copy(t.p); t.q0.copy(t.q); t.s0 = t.s; });
-    // hold the shutter open for a fixed time, so a 240Hz screen gets the same blur as a 60Hz one
-    const shutter = clamp(1 / 42 / dt, 0.7, 7);
-    tracked.forEach((t) => { if (t.o === phone) return; t.p0.lerpVectors(t.p, t.p0, shutter); if (shutter <= 1) t.q0.slerpQuaternions(t.q, t.q0, shutter); else { const back = t.q0.clone().multiply(t.q.clone().invert()); const ang = 2 * Math.acos(clamp(Math.abs(back.w), 0, 1)); if (ang > 1e-4) { const sg = back.w < 0 ? -1 : 1; axis.set(back.x, back.y, back.z).multiplyScalar(sg).normalize(); t.q0.copy(back.setFromAxisAngle(axis, Math.min(1.2, ang * shutter)).multiply(t.q)); } } });
     physics(dt);
     simulate(dt);
-    const deep = finalMat.uniforms.uLine.value > 1.05;
-
-    // how far did anything travel on screen since the last frame?
-    let travel = 0;
-    tracked.forEach((t) => { if (t.o.visible) travel = Math.max(travel, (t.p.distanceTo(t.p0) / Math.max(1, camera.position.distanceTo(t.p))) * H * 2 + t.q.angleTo(t.q0) * H * 0.2); });
-    travel *= shutter;
-    const samples = calm ? 1 : clamp(Math.ceil(travel / 7), 1, small ? 6 : 16);
-
-    place(1);
-    if (!deep) {
-      mirrorCam.position.set(camera.position.x, -camera.position.y, camera.position.z);
-      mirrorCam.lookAt(ptr.sx * 0.05, -lookNow, 0);
-      mirrorCam.updateMatrixWorld();
-      waterMat.uniforms.uMirror.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(mirrorCam.projectionMatrix).multiply(mirrorCam.matrixWorldInverse);
-      water.visible = false;
-      wordMat.opacity = word.userData.show * 0.34;
-      renderer.setRenderTarget(mirror);
-      renderer.clear();
-      renderer.render(scene, mirrorCam);
-      if (!tall) renderer.render(phoneScene, mirrorCam);
-      wordMat.opacity = word.userData.show;
-    }
-    water.visible = !deep;
-    skyMesh.visible = !deep;
-
-    renderer.setClearColor(0x000000, 0);
-    if (samples > 1) { renderer.setRenderTarget(sumRT); renderer.clear(); }
-    for (let i = 0; i < samples; i++) {
-      if (samples > 1) place((i + 1) / samples);
-      renderer.setRenderTarget(sceneRT);
-      renderer.clear();
-      renderer.render(scene, camera);
-      if (phone.visible) { renderer.clearDepth(); renderer.render(phoneScene, camera); }
-      if (samples > 1) { addMat.uniforms.uTex.value = sceneRT.texture; addMat.uniforms.uWeight.value = 1 / samples; pass(addMat, sumRT); }
-    }
-    finalMat.uniforms.uTex.value = (samples > 1 ? sumRT : sceneRT).texture;
-    pass(finalMat, null);
-    skyMesh.visible = true;
-
-    place(1);
+    place();
+    picture(finalMat.uniforms.uLine.value > 1.05);
     onScreen(phone.visible ? screenMatrix() : null, s);
     if (!ready) { ready = true; canvas.dataset.ready = ""; }
-
-    // slower devices get fewer pixels instead of a choppy page
-    if (landed && raw < 0.2) {
-      slow = mix(slow, raw, 0.04);
-      if (frames > 200 && slow > 0.024 && dpr > 1) { dpr = Math.max(1, dpr - 0.25); slow = 0.016; frames = 60; resize(); }
-    }
+    keepPace(raw);
   };
 
-  const go = () => { if (!running) return; drawWord(" "); requestAnimationFrame((n) => { last = n; render(n); }); };
+  // Draw everything once where nobody can see it, so nothing has to be prepared in the middle of a scroll
+  const warm = () => {
+    const all = [];
+    [scene, phoneScene].forEach((sc) => sc.traverse((o) => { if (o.isMesh || o.isGroup) { all.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; } }));
+    bodies.forEach((b) => b.m.scale.setScalar(0.001));
+    word.userData.show = 0.01;
+    pose(0.016, last);
+    all.forEach(([o]) => { o.visible = true; });
+    simulate(0.02);
+    place();
+    picture(false);
+    all.forEach(([o, seen, cull]) => { o.visible = seen; o.frustumCulled = cull; });
+    s = null; lastS = 0;
+  };
+
+  const go = () => { if (!running) return; drawWord(" "); warm(); requestAnimationFrame(() => requestAnimationFrame((n) => { last = n; render(n); })); };
   const fonts = document.fonts?.load ? document.fonts.load('600 40px "Mona Sans Variable"').catch(() => {}) : Promise.resolve();
-  Promise.race([Promise.all([fonts, renderer.compileAsync(scene, camera).catch(() => {})]), new Promise((r) => setTimeout(r, 2500))]).then(go);
+  const built = [scene, phoneScene].map((sc) => renderer.compileAsync(sc, camera).catch(() => {}));
+  Promise.race([Promise.all([fonts, ...waits, ...built]), new Promise((r) => setTimeout(r, 2500))]).then(go);
 
   return {
     setStand(color) {
       if (color === chosen) return;
       const from = tracked[chosen === "white" ? 0 : 1], to = tracked[color === "white" ? 0 : 1];
-      to.p.copy(from.p); to.q.copy(from.q); to.p0.copy(from.p); to.q0.copy(from.q);
+      to.p.copy(from.p); to.q.copy(from.q);
       from.o.visible = false;
       chosen = color;
       if (!calm) ptr.vel += 9.4;
@@ -665,7 +682,7 @@ export function createStage(canvas, { calm, frame, onScreen, visible, onLost }) 
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", up);
       [scene, phoneScene].forEach((sc) => sc.traverse((o) => { o.geometry?.dispose(); [].concat(o.material || []).forEach((m) => { m.map?.dispose(); m.dispose(); }); }));
-      [simA, simB, mirror, sceneRT, sumRT].forEach((t) => t.dispose());
+      [simA, simB, mirror, sceneRT].forEach((t) => t.dispose());
       renderer.dispose();
       renderer.forceContextLoss(); // hands the graphics memory straight back
     },
